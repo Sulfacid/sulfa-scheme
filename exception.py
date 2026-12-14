@@ -23,3 +23,7 @@ class MalformedList(SchemeError):
 class NonSymbol(SchemeError):
     def __init__(self, val: evaluater.Value):
         super().__init__(f"non-symbol: {val._render()}")
+
+
+class ParseError(SchemeError):
+    pass
