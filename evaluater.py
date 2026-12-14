@@ -55,6 +55,18 @@ class SelfEvaluating(Value):
         return self
 
 
+class Number(SelfEvaluating):
+    pass
+
+
+class Boolean(SelfEvaluating):
+    def __init__(self, bool: bool):
+        self.bool: bool = bool
+
+    def _render(self):
+        return "#t" if self.bool else "#f"
+
+
 class Nil(SelfEvaluating):
     TYPENAME = "nil"
     _instance = None
@@ -190,3 +202,7 @@ def scheme_evaluate(env: Environment, val: Value) -> Value:
 
 def scheme_apply(env: Environment, procedure: Procedure, arguments: list[Value]) -> Value:
     return procedure._apply(env, arguments)
+
+
+def scheme_render(val: Value) -> str:
+    return val._render()
