@@ -1,4 +1,6 @@
 from abc import ABC, abstractmethod
+from typing import cast, Callable
+from exception import *
 
 
 # ====== Env ======
@@ -8,13 +10,16 @@ class Environment:
         self.parent: Environment | None = parent
         self.table: dict[str, Value] = {}
 
-    def lookup(self, name):
+    def lookup(self, name: str):
         if name in self.table:
             return self.table[name]
         elif self.parent is not None:
             return self.parent.lookup(name)
         else:
-            raise 
+            raise UnknownIdentifier(name)
+
+    def bind(self, name: str, value: Value):
+        self.table[name] = value
 
 
 # ====== Value ======
@@ -90,16 +95,17 @@ class Pair(Value):
 
     def _evaluate(self, env):
         if not self.is_list():
-            raise SchemeError  # TODO: replace with a subclass
+            raise MalformedList(self)
         if isinstance(self.fst, Symbol):
-            form = SPECIAL_FORM_TABLE.get(self.fst.name)
+            form = SPECIALFORM_TABLE.get(self.fst.name)
             if form is not None:
                 return form(self.snd, env)
         assert isinstance(self.snd, (Nil, Pair))
         operator = scheme_evaluate(env, self.fst)
         if not isinstance(operator, Procedure):
             raise NotCallable(operator)
-        return scheme_apply(env, operator, self.snd)
+        args = [scheme_evaluate(env, e) for e in to_python_list(self.snd)]
+        return scheme_apply(env, operator, args)
 
     def is_list(self):
         cur = self
@@ -110,41 +116,70 @@ class Pair(Value):
         return True
 
 
+def to_python_list(scheme_list: Pair | Nil) -> list[Value]:
+    assert isinstance(scheme_list, Nil) or scheme_list.is_list()
+    cur = scheme_list
+    res = []
+    while not isinstance(cur, Nil):
+        res.append(cast(Pair, cur).fst)
+        cur = cast(Pair, cur).snd
+    return res
+
+
 class Procedure(SelfEvaluating):
     TYPENAME = "procedure"
-    def __init__(self, parameters: Pair | Nil):
-        self.parameters = parameters
+    def __init__(self, parameters: Pair | Nil, body: Pair, parent_env: Environment):
+        tmp: list[Value] = to_python_list(parameters)
+        for p in tmp:
+            if not isinstance(p, Symbol):
+                raise NonSymbol(p)
+        self.parameters: list[str] = [cast(Symbol, p).name for p in tmp]
+        self.body: Pair = body
+        self.parent_env: Environment = parent_env
 
     def _render(self):
         return ""
 
-    def _apply(self, env, arguments: Pair | Nil) -> Value:
-        pass
+    def _apply(self, env, arguments: list[Value]) -> Value:
+        new_env = Environment(self.parent_env)
+        if len(self.parameters) != len(arguments):
+            raise SchemeError   # TODO
+        for p, a in zip(self.parameters, arguments):
+            new_env.bind(p, a)
+
+        return scheme_evaluate(new_env, self.body)
 
 
-SPECIAL_FORM_TABLE = {}
+SPECIALFORM_TABLE = {}
 
 def special_form(name):
     def reg(fn):
-        SPECIAL_FORM_TABLE[name] = fn
+        SPECIALFORM_TABLE[name] = fn
         return fn
     return reg
 
+class BuiltinProcedure(Procedure):
+    def __init__(self, fn: Callable[[Environment, Value], Value], min_args: int = 0, max_args: int | None = 0):
+        self.fn = fn
+        self.min_args: int = min_args
+        self.max_args: int | None = max_args
 
-# ====== Exception ======
-
-class SchemeError(Exception):
-    pass
-
-
-class NotCallable(SchemeError):
-    def __init__(self, val: Value):
-        super().__init__(f"{val.TYPENAME} is not callable: {val._render()}")
+    def _apply(self, env, arguments: list[Value]) -> Value:
+        if len(arguments) < self.min_args or (self.max_args is not None and len(arguments) > self.max_args):
+            raise SchemeError    # TODO
+        return self.fn(env, *arguments)
 
 
-class UnknownIdentifier(SchemeError):
-    def __init__(self, name: Value):
-        super().__init__(f"unknown identifier: {name}")
+BUILTIN_TABLE = {}
+
+def bind_builtin(name, val: Value):
+    BUILTIN_TABLE[name] = val
+
+def builtin(name, min_args, max_args):
+    def reg(fn):
+        bind_builtin(name, BuiltinProcedure(fn, min_args, max_args))
+        return fn
+    return reg
 
 
 # ====== API ======
@@ -153,5 +188,5 @@ def scheme_evaluate(env: Environment, val: Value) -> Value:
     return val._evaluate(env)
 
 
-def scheme_apply(env: Environment, procedure: Procedure, arguments: Pair | Nil) -> Value:
+def scheme_apply(env: Environment, procedure: Procedure, arguments: list[Value]) -> Value:
     return procedure._apply(env, arguments)
