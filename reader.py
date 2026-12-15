@@ -1,21 +1,23 @@
-from evaluater import Value, Boolean, Symbol
+from evaluater import Value, Boolean, Symbol, Pair, Nil
 from exception import *
+from typing import Sequence, TypeVar, Generic
 import re
 
+T = TypeVar("T")
 
-class Reader:
-    def __init__(self, text: str):
-        self.text: str = text
+class Buffer(Generic[T]):
+    def __init__(self, iterable: Sequence[T]):
+        self.iterable: Sequence[T] = iterable
         self.cursor: int = 0
 
     def eof(self) -> bool:
-        return self.cursor >= len(self.text)
+        return self.cursor >= len(self.iterable)
 
-    def peek(self) -> str:
+    def peek(self) -> T:
         assert not self.eof()
-        return self.text[self.cursor]
+        return self.iterable[self.cursor]
 
-    def next(self) -> str:
+    def next(self) -> T:
         res = self.peek()
         self.cursor += 1
         return res
@@ -35,7 +37,7 @@ WHITESPACE = set(" \t\n\r")
 DELIMITER = WHITESPACE | set("()\";")
 
 
-def read_atom(reader: Reader) -> str:
+def read_atom(reader: Buffer) -> str:
     res = ""
     while not reader.eof() and reader.peek() not in DELIMITER:
         res += reader.peek()
@@ -43,38 +45,49 @@ def read_atom(reader: Reader) -> str:
     return res
 
 
-def skip_whitespace(reader: Reader) -> bool:
+def skip_whitespace(reader: Buffer) -> bool:
     while not reader.eof() and reader.peek() in WHITESPACE:
         reader.cursor += 1
     return not reader.eof()
 
 
 @read_rule(";")
-def _read_comment(reader: Reader) -> list[str]:
+def _read_comment(reader: Buffer) -> list[str]:
     while not reader.eof() and reader.peek() not in LINESEPERATOR:
         reader.cursor += 1
     return []
 
 
 @read_rule("()'")
-def _read_one(reader: Reader) -> list[str]:
+def _read_one(reader: Buffer) -> list[str]:
     return [reader.next()]
 
-TOKEN_TYPES = {}
 
+# ====== Parser ======
 
-def parse_rule(name, pattern: re.Pattern):
+TOKEN_ATOM_TYPES = {}
+TOKEN_RULES = {}
+
+def parse_atom(name, pattern: re.Pattern):
     def reg(fn):
-        TOKEN_TYPES[name] = (pattern, fn)
+        TOKEN_ATOM_TYPES[name] = (pattern, fn)
         return fn
     return reg
 
-@parse_rule("true", re.compile(r"#t"))
+
+def parse_rule(token):
+    def reg(fn):
+        TOKEN_RULES[token] = fn
+        return fn
+    return reg
+
+
+@parse_atom("true", re.compile(r"#t"))
 def _parse_true(matched: re.Match):
     return Boolean(True)
 
 
-@parse_rule("false", re.compile(r"#f"))
+@parse_atom("false", re.compile(r"#f"))
 def _parse_false(matched: re.Match):
     return Boolean(False)
 
@@ -87,15 +100,72 @@ _SPECIAL_SUBSEQUENT = r"(?:\+|\-|\.:|@)"
 _SUBSEQUENT = rf"(?:{_INITIAL}|{_DIGIT}|{_SPECIAL_SUBSEQUENT})"
 _NORMAL_IDENTIFIER = rf"{_INITIAL}{_SUBSEQUENT}*"
 _PARTICULAR_IDENTIFIER = r"(?:\+|\-|\.\.\.)"
-@parse_rule("identifier", re.compile(rf"(?:{_NORMAL_IDENTIFIER}|{_PARTICULAR_IDENTIFIER})", re.IGNORECASE))
+@parse_atom("identifier", re.compile(rf"(?:{_NORMAL_IDENTIFIER}|{_PARTICULAR_IDENTIFIER})", re.IGNORECASE))
 def _parse_identifier(matched: re.Match):
     return Symbol(matched.group().lower())
+
+
+@parse_rule("(")
+def _parse_pair(parser: Buffer):
+    lst = []
+    fst = None
+    snd = None
+    dot = False
+    end = Nil()
+    # 1 2 . 
+    while True:
+        if parser.eof():
+            raise ParseError("unclosed list")
+        if parser.peek() == ")":
+            parser.next()
+            break
+        if parser.peek() == ".":
+            if dot or not lst:
+                raise ParseError("unexpected token `.`")
+            else:
+                parser.next()
+                dot = True
+                fst = lst.pop()
+        if dot:
+            if snd is None:
+                assert fst is not None
+                snd = parse_expr(parser)
+                end = Pair(fst, snd)
+            else:
+                raise ParseError("expected one element after .")
+        else:
+            lst.append(parse_expr(parser))
+
+    return _make_list(lst, end)
+
+
+def _make_list(lst: list[Value], end: Value = Nil()):
+    if not lst:
+        return end
+    return Pair(lst[0], _make_list(lst[1:], end))
+
+
+@parse_rule("'")
+def _parse_quote(parser: Buffer):
+    return Pair(Symbol("quote"), Pair(parse_expr(parser), Nil()))
+
+
+def parse_expr(parser: Buffer) -> Value:
+    token = parser.next()
+    if token in TOKEN_RULES:
+        return TOKEN_RULES[token](parser)
+    
+    for pattern, handler in TOKEN_ATOM_TYPES.values():
+        matched = pattern.fullmatch(token)
+        if matched:
+            return handler(matched)
+    raise ParseError
 
 
 # ====== API ======
 
 def tokenize(text):
-    reader = Reader(text)
+    reader = Buffer(text)
     tokens = []
     while skip_whitespace(reader):
         char = reader.peek()
@@ -106,13 +176,13 @@ def tokenize(text):
     return tokens
 
 
-def parse_token(token: str) -> Value:
-    for pattern, handler in TOKEN_TYPES.values():
-        matched = pattern.fullmatch(token)
-        if matched:
-            return handler(matched)
-    raise ParseError
+def parse_tokens(tokens: list[str]) -> list[Value]:
+    parser = Buffer(tokens)
+    res = []
+    while not parser.eof():
+        res.append(parse_expr(parser))
+    return res
 
 
 def scheme_read(text) -> list[Value]:
-    return [parse_token(token) for token in tokenize(text)]
+    return parse_tokens(tokenize(text))
