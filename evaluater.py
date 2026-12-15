@@ -121,8 +121,8 @@ class Pair(Value):
 
     def is_list(self):
         cur = self
-        while isinstance(cur, Pair):
-            if not isinstance(cur, (Nil, Pair)):
+        while not isinstance(cur, Nil):
+            if not isinstance(cur, Pair):
                 return False
             cur = cur.snd
         return True
