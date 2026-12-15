@@ -1,4 +1,4 @@
-from evaluater import special_form, scheme_evaluate, to_python_list
+from evaluater import special_form, scheme_evaluate, Pair, to_python_list
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
 from exception import *
 from typing import cast
@@ -90,10 +90,15 @@ def reg_special_forms():
                 test_res = scheme_evaluate(env, test_expr)
             if is_else or Boolean.predicate(test_res):
                 assert isinstance(clause.snd, (Nil, Pair))
+
+                lst = to_python_list(clause.snd)
+                if not is_else and len(lst) == 2:
+                    if isinstance(lst[0], Symbol) and lst[0].name == "=>":
+                        return scheme_evaluate(env, Pair(lst[1], Pair(test_res, Nil())))
+
                 return [test_res, *[scheme_evaluate(env, expr) for expr in to_python_list(clause.snd)]][-1]
             place += 1
             cur = cast(Pair, cur.snd)
-            # TODO test => expr syntax
         return Unspecified()
 
         
