@@ -16,8 +16,8 @@ class Environment:
             return self.table[name]
         elif self.parent is not None:
             return self.parent.lookup(name)
-        elif name in BUILTIN_TABLE:
-            return BUILTIN_TABLE[name]
+        elif has_builtin(name):
+            return find_builtin(name)
         else:
             raise UnknownIdentifier(name)
 
@@ -86,19 +86,53 @@ class Number(SelfEvaluating):
         infix = '+' if self.imag >= 0 else '-'
         return f"{real_part}{infix}{self._render_part(abs(self.imag))}i"
 
+    def __eq__(self, other) -> bool:
+        return self.real == other.real and self.imag == other.imag
+
+    def exact(self):
+        return isinstance(self.real, Fraction) and isinstance(self.imag, Fraction)
+
 
 class Boolean(SelfEvaluating):
     TYPENAME = "boolean"
+    _instance = {}
+
+    def __new__(cls, val: bool):
+        if val not in cls._instance:
+            cls._instance[val] = super().__new__(cls)
+        return cls._instance[val]
     
-    def __init__(self, bool: bool):
-        self.bool: bool = bool
+    def __init__(self, val: bool):
+        if getattr(self, "_initialized", False):
+            return
+        self._initialized = True
+        self.val: bool = val
 
-    def _render(self):
-        return "#t" if self.bool else "#f"
+    def _render(self) -> str:
+        return "#t" if self.val else "#f"
+
+    @staticmethod
+    def predicate(value: Value):
+        return not isinstance(value, Boolean) or value.val
 
 
-def scheme_bool(val: Value):
-    return 
+class Character(SelfEvaluating):
+    def __init__(self, val: str):
+        assert len(val) == 1
+        self.val: str = val
+
+    def _render(self) -> str:
+        char = self.val
+        if self.val == ' ':
+            char = "space"
+        elif self.val == '\n':
+            char = "newline"
+        return f"#\\{char}"
+
+
+class Vector(Value):
+    pass
+    # TODO
 
 
 class Nil(SelfEvaluating):
@@ -109,6 +143,11 @@ class Nil(SelfEvaluating):
         if cls._instance is None:
             cls._instance = super().__new__(cls)
         return cls._instance
+
+    def __init__(self):
+        if getattr(self, "_initialized", False):
+            return
+        self._initialized = True
 
     def _render(self):
         return "()"
@@ -123,8 +162,13 @@ class Unspecified(SelfEvaluating):
             cls._instance = super().__new__(cls)
         return cls._instance
 
+    def __init__(self):
+        if getattr(self, "_initialized", False):
+            return
+        self._initialized = True
+
     def _render(self):
-        return "unspecified"
+        return ""
 
 
 class Pair(Value):
@@ -267,6 +311,13 @@ def builtin_proc(name, min_args, max_args):
         bind_builtin(name, BuiltinProcedure(name, fn, min_args, max_args))
         return fn
     return reg
+
+def find_builtin(name) -> Value | None:
+    """check if exists before call"""
+    return BUILTIN_TABLE[name]
+
+def has_builtin(name) -> bool:
+    return name in BUILTIN_TABLE
 
 
 # ====== API ======

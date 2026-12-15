@@ -1,4 +1,4 @@
-from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String
+from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String, Character
 from exception import *
 from typing import Sequence, TypeVar, Generic
 from fractions import Fraction
@@ -74,11 +74,13 @@ def _read_comma(reader: Buffer) -> list[str]:
 
 
 @read_rule("\"")
-def _read_string(reader: Buffer) -> list[str]:
+def _read_string(reader: Buffer) -> list[str] | None:
     reader.next()
     content: str = ""
     acc: str = ""
-    while not reader.eof():
+    while True:
+        if reader.eof():
+            return ["\""]
         cur = reader.next()
         if cur == "\"" and acc != "\\":
             break
@@ -86,6 +88,23 @@ def _read_string(reader: Buffer) -> list[str]:
             content += cur
         acc = cur
     return [f"\"{content}\""]
+
+@read_rule("#")
+def _read_char_vector(reader: Buffer) -> list[str] | None:
+    reader.next()
+    if reader.eof():
+        return ["#"]
+    if reader.peek() == '(':
+        reader.next()
+        return ["#("]
+    if reader.peek() == '\\':
+        reader.next()
+        char = ""
+        while not reader.eof() and reader.peek() not in DELIMITER:
+            char += reader.next()
+        return [f"#\\{char}"]
+            
+    return ["#" + read_atom(reader)]
 
 
 # ====== Parser ======
@@ -135,7 +154,16 @@ def _parse_string(matched: re.Match):
     return String(matched.group(1))
 
 
-_SIGN = r"(?:[\+\-]?)"
+@parse_atom("char", re.compile(r"#\\(.|space|newline)", re.IGNORECASE))
+def _parse_character(matched: re.Match):
+    char = matched.group(1)
+    if char.lower() == "space":
+        char = ' '
+    if char.lower() == "newline":
+        char = '\n'
+    return Character(char)
+
+
 _RADIX_DIGITS = {
     2: "01",
     8: "01234567",
@@ -266,9 +294,6 @@ def _scan_real(s: str, *, radix: int, unsigned: bool, exactness: bool | None) ->
     if exactness is not None and not exactness:
         res = float(res)
     return res, s[i:]
-        
-        
-
 
 
 @parse_rule("(")
