@@ -97,6 +97,10 @@ class Boolean(SelfEvaluating):
         return "#t" if self.bool else "#f"
 
 
+def scheme_bool(val: Value):
+    return 
+
+
 class Nil(SelfEvaluating):
     TYPENAME = "nil"
     _instance = None
@@ -157,6 +161,13 @@ class Pair(Value):
             cur = cur.snd
         return True
 
+    @classmethod
+    def from_python_list(cls, lst: list[Value], end: Value = Nil()):
+        acc = end
+        for v in reversed(lst):
+            acc = cls(v, acc)
+        return acc
+
 
 def to_python_list(scheme_list: Pair | Nil) -> list[Value]:
     assert isinstance(scheme_list, Nil) or scheme_list.is_list()
@@ -180,25 +191,46 @@ class String(SelfEvaluating):
 class Procedure(SelfEvaluating):
     TYPENAME = "procedure"
     def __init__(self, parameters: Pair | Nil, body: Pair, parent_env: Environment):
-        tmp: list[Value] = to_python_list(parameters)
-        for p in tmp:
-            if not isinstance(p, Symbol):
-                raise NonSymbol(p)
-        self.parameters: list[str] = [cast(Symbol, p).name for p in tmp]
+        self.parameters: list[str] = []
+        self.param_rest: str | None = None
+        cur = parameters
+        while not isinstance(cur, Nil):
+            if not isinstance(cur.fst, Symbol):
+                raise NonSymbol(cur.fst)
+            self.parameters.append(cur.fst.name)
+
+            if not isinstance(cur.snd, (Nil, Pair)):
+                if not isinstance(cur.snd, Symbol):
+                    raise NonSymbol(cur.snd)
+                self.param_rest = cur.snd.name
+                break
+
+            cur = cur.snd
         self.body: Pair = body
         self.parent_env: Environment = parent_env
 
-    def _render(self) -> str:
-        return ""
-
     def _apply(self, env, arguments: list[Value]) -> Value:
         new_env = Environment(self.parent_env)
-        if len(self.parameters) != len(arguments):
-            raise SchemeError   # TODO
-        for p, a in zip(self.parameters, arguments):
+        if len(self.parameters) > len(arguments) or \
+            self.param_rest is None and len(self.parameters) < len(arguments):
+            raise WrongOperandsNumber('', len(self.parameters), len(arguments))
+        
+        for p, a in zip(self.parameters, arguments[:len(self.parameters)]):
             new_env.bind(p, a)
 
-        return scheme_evaluate(new_env, self.body)
+        if self.param_rest is not None:
+            new_env.bind(self.param_rest, Pair.from_python_list(arguments[len(self.parameters):]))
+        
+        cur = self.body
+        while cur.snd is not Nil():
+            scheme_evaluate(new_env, cur.fst)
+            cur = cast(Pair, cur.snd)
+        return scheme_evaluate(new_env, cur.fst)
+
+
+class LambdaProcedure(Procedure):
+    def _render(self):
+        return f"(lambda ({' '.join(self.parameters)}) {self.body._render()[1:-1]})"
 
 
 SPECIALFORM_TABLE = {}
@@ -249,3 +281,6 @@ def scheme_apply(env: Environment, procedure: Procedure, arguments: list[Value])
 
 def scheme_render(val: Value) -> str:
     return val._render()
+
+
+from special_forms import *

@@ -18,7 +18,7 @@ class Shell:
                 for expr in exprs:
                     print(scheme_render(scheme_evaluate(global_env, expr)))
             except SchemeError as error:
-                print(error)
+                print("Error:", error)
 
 
 if __name__ == "__main__":

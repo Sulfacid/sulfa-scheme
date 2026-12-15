@@ -302,14 +302,7 @@ def _parse_pair(parser: Buffer):
         else:
             lst.append(parse_expr(parser))
 
-    return _make_list(lst, end)
-
-
-def _make_list(lst: list[Value], end: Value = Nil()):
-    acc = end
-    for v in reversed(lst):
-        acc = Pair(v, acc)
-    return acc
+    return Pair.from_python_list(lst, end)
 
 
 @parse_rule("'")

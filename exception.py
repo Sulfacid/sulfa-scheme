@@ -26,4 +26,19 @@ class NonSymbol(SchemeError):
 
 
 class ParseError(SchemeError):
-    pass
+    def __init__(self, msg):
+        super().__init__(f"failed to parse: {msg}")
+
+
+class WrongOperandsNumber(SchemeError):
+    def __init__(self, operator_name, expected: int, got: int):
+        assert expected != got
+        suffix = ""
+        if operator_name:
+            suffix = f" for `{operator_name}`"
+        super().__init__(f"too {'many' if expected < got else 'few'} operands{suffix}")
+
+
+class WrongOperandType(SchemeError):
+    def __init__(self, operator_name, place: int, got: evaluater.Value):
+        super().__init__(f"Operand 0 for `{operator_name}` has wrong type: `{got.TYPENAME}`")
