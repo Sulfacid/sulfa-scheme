@@ -44,6 +44,10 @@ class WrongOperandsNumber(SchemeError):
         super().__init__(f"too {'many' if expected < got else 'few'} operands{suffix}")
 
 
-class WrongOperandType(SchemeError):
+class WrongType(SchemeError):
+    pass
+
+
+class WrongOperandType(WrongType):
     def __init__(self, operator_name, place: int, got: evaluater.Value):
-        super().__init__(f"Operand 0 for `{operator_name}` has wrong type: `{got.TYPENAME}`")
+        super().__init__(f"Operand `{place} for `{operator_name}` has wrong type: `{got.TYPENAME}`")

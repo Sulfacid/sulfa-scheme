@@ -52,6 +52,9 @@ class Symbol(Value):
     def _evaluate(self, env):
         return env.lookup(self.name)
 
+    def __hash__(self):
+        return hash(self.name)
+
 
 class SelfEvaluating(Value):
     def _evaluate(self, env):
@@ -89,6 +92,9 @@ class Number(SelfEvaluating):
     def __eq__(self, other) -> bool:
         return self.real == other.real and self.imag == other.imag
 
+    def __hash__(self):
+        return hash((self.real, self.imag))
+
     def exact(self):
         return isinstance(self.real, Fraction) and isinstance(self.imag, Fraction)
 
@@ -115,6 +121,9 @@ class Boolean(SelfEvaluating):
     def predicate(value: Value):
         return not isinstance(value, Boolean) or value.val
 
+    def __hash__(self):
+        return hash(self.val)
+
 
 class Character(SelfEvaluating):
     def __init__(self, val: str):
@@ -128,6 +137,9 @@ class Character(SelfEvaluating):
         elif self.val == '\n':
             char = "newline"
         return f"#\\{char}"
+
+    def __hash__(self):
+        return hash(self.val)
 
 
 class Vector(Value):
@@ -230,6 +242,9 @@ class String(SelfEvaluating):
     
     def _render(self):
         return f"\"{self.content}\""
+
+    def __hash__(self):
+        return hash(self.content)
 
 
 class Procedure(SelfEvaluating):
