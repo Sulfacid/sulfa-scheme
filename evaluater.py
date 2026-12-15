@@ -16,6 +16,8 @@ class Environment:
             return self.table[name]
         elif self.parent is not None:
             return self.parent.lookup(name)
+        elif name in BUILTIN_TABLE:
+            return BUILTIN_TABLE[name]
         else:
             raise UnknownIdentifier(name)
 
@@ -186,7 +188,7 @@ class Procedure(SelfEvaluating):
         self.body: Pair = body
         self.parent_env: Environment = parent_env
 
-    def _render(self):
+    def _render(self) -> str:
         return ""
 
     def _apply(self, env, arguments: list[Value]) -> Value:
@@ -208,7 +210,8 @@ def special_form(name):
     return reg
 
 class BuiltinProcedure(Procedure):
-    def __init__(self, fn: Callable[[Environment, Value], Value], min_args: int = 0, max_args: int | None = 0):
+    def __init__(self, name, fn: Callable[[Environment, Value], Value], min_args: int = 0, max_args: int | None = 0):
+        self.name = name
         self.fn = fn
         self.min_args: int = min_args
         self.max_args: int | None = max_args
@@ -218,15 +221,18 @@ class BuiltinProcedure(Procedure):
             raise SchemeError    # TODO
         return self.fn(env, *arguments)
 
+    def _render(self) -> str:
+        return f"#[{self.name}]"
+
 
 BUILTIN_TABLE = {}
 
 def bind_builtin(name, val: Value):
     BUILTIN_TABLE[name] = val
 
-def builtin(name, min_args, max_args):
+def builtin_proc(name, min_args, max_args):
     def reg(fn):
-        bind_builtin(name, BuiltinProcedure(fn, min_args, max_args))
+        bind_builtin(name, BuiltinProcedure(name, fn, min_args, max_args))
         return fn
     return reg
 
