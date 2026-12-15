@@ -234,22 +234,24 @@ class String(SelfEvaluating):
 
 class Procedure(SelfEvaluating):
     TYPENAME = "procedure"
-    def __init__(self, parameters: Pair | Nil, body: Pair, parent_env: Environment):
+    def __init__(self, parameters: Pair | Nil | Symbol, body: Pair, parent_env: Environment):
         self.parameters: list[str] = []
         self.param_rest: str | None = None
-        cur = parameters
-        while not isinstance(cur, Nil):
-            if not isinstance(cur.fst, Symbol):
-                raise NonSymbol(cur.fst)
-            self.parameters.append(cur.fst.name)
+        if isinstance(parameters, Symbol):
+            self.param_rest = parameters.name
+        else:
+            cur = parameters
+            while not isinstance(cur, Nil):
+                if not isinstance(cur.fst, Symbol):
+                    raise NonSymbol(cur.fst)
+                self.parameters.append(cur.fst.name)
 
-            if not isinstance(cur.snd, (Nil, Pair)):
-                if not isinstance(cur.snd, Symbol):
-                    raise NonSymbol(cur.snd)
-                self.param_rest = cur.snd.name
-                break
-
-            cur = cur.snd
+                if not isinstance(cur.snd, (Nil, Pair)):
+                    if not isinstance(cur.snd, Symbol):
+                        raise NonSymbol(cur.snd)
+                    self.param_rest = cur.snd.name
+                    break
+                cur = cur.snd
         self.body: Pair = body
         self.parent_env: Environment = parent_env
 
@@ -274,7 +276,13 @@ class Procedure(SelfEvaluating):
 
 class LambdaProcedure(Procedure):
     def _render(self):
-        return f"(lambda ({' '.join(self.parameters)}) {self.body._render()[1:-1]})"
+        if self.parameters and self.param_rest:
+            params = f"({' '.join(self.parameters)} . {self.param_rest})"
+        elif self.param_rest:
+            params = self.param_rest
+        else:
+            params = f"({' '.join(self.parameters)})"
+        return f"(lambda {params} {self.body._render()[1:-1]})"
 
 
 SPECIALFORM_TABLE = {}
@@ -332,6 +340,3 @@ def scheme_apply(env: Environment, procedure: Procedure, arguments: list[Value])
 
 def scheme_render(val: Value) -> str:
     return val._render()
-
-
-from special_forms import *

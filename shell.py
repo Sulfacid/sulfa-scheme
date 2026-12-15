@@ -2,6 +2,7 @@ from reader import scheme_read
 from evaluater import scheme_evaluate, scheme_render, Environment
 from exception import SchemeError
 from scheme_builtins import load_builtins
+from special_forms import reg_special_forms
 
 
 class Shell:
@@ -11,6 +12,7 @@ class Shell:
 
     def loop(self):
         global_env = Environment(None)
+        reg_special_forms()
         load_builtins()
         while True:
             try:
