@@ -25,6 +25,11 @@ class NonSymbol(SchemeError):
         super().__init__(f"non-symbol: {val._render()}")
 
 
+class UnclosedError(SchemeError):
+    def __init__(self):
+        super().__init__(f"unclosed")
+
+
 class ParseError(SchemeError):
     def __init__(self, msg):
         super().__init__(f"failed to parse: {msg}")

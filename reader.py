@@ -306,7 +306,7 @@ def _parse_pair(parser: Buffer):
 
     while True:
         if parser.eof():
-            raise ParseError("unclosed list")
+            raise UnclosedError
         if parser.peek() == ")":
             parser.next()
             break
