@@ -141,7 +141,7 @@ class Pair(Value):
         if isinstance(self.fst, Symbol):
             form = SPECIALFORM_TABLE.get(self.fst.name)
             if form is not None:
-                return form(self.snd, env)
+                return form(env, self.snd)
         assert isinstance(self.snd, (Nil, Pair))
         operator = scheme_evaluate(env, self.fst)
         if not isinstance(operator, Procedure):

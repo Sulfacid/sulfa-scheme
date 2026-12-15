@@ -278,7 +278,7 @@ def _parse_pair(parser: Buffer):
     snd = None
     dot = False
     end = Nil()
-    # 1 2 . 
+
     while True:
         if parser.eof():
             raise ParseError("unclosed list")
@@ -308,7 +308,7 @@ def _parse_pair(parser: Buffer):
 def _make_list(lst: list[Value], end: Value = Nil()):
     acc = end
     for v in reversed(lst):
-        acc = Pair(v, end)
+        acc = Pair(v, acc)
     return acc
 
 
