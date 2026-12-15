@@ -73,7 +73,7 @@ class Nil(SelfEvaluating):
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = cls()
+            cls._instance = super().__new__(cls)
         return cls._instance
 
     def _render(self):
@@ -86,7 +86,7 @@ class Unspecified(SelfEvaluating):
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = cls()
+            cls._instance = super().__new__(cls)
         return cls._instance
 
     def _render(self):
@@ -101,9 +101,9 @@ class Pair(Value):
 
     def _render(self):
         if isinstance(self.snd, (Nil, Pair)):
-            inner = f"{repr(self.fst)} {repr(self.snd)[1:-1]}".rstrip()
+            inner = f"{self.fst._render()} {self.snd._render()[1:-1]}".rstrip()
             return f"({inner})"
-        return f"({repr(self.fst)} . {repr(self.snd)})"
+        return f"({self.fst._render()} . {self.snd._render()})"
 
     def _evaluate(self, env):
         if not self.is_list():
