@@ -1,7 +1,9 @@
-from evaluater import Value, Boolean, Symbol, Pair, Nil
+from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String
 from exception import *
 from typing import Sequence, TypeVar, Generic
+from fractions import Fraction
 import re
+
 
 T = TypeVar("T")
 
@@ -40,27 +42,50 @@ DELIMITER = WHITESPACE | set("()\";")
 def read_atom(reader: Buffer) -> str:
     res = ""
     while not reader.eof() and reader.peek() not in DELIMITER:
-        res += reader.peek()
-        reader.cursor += 1
+        res += reader.next()
     return res
 
 
 def skip_whitespace(reader: Buffer) -> bool:
     while not reader.eof() and reader.peek() in WHITESPACE:
-        reader.cursor += 1
+        reader.next()
     return not reader.eof()
 
 
 @read_rule(";")
 def _read_comment(reader: Buffer) -> list[str]:
     while not reader.eof() and reader.peek() not in LINESEPERATOR:
-        reader.cursor += 1
+        reader.next()
     return []
 
 
-@read_rule("()'")
+@read_rule("()'`")
 def _read_one(reader: Buffer) -> list[str]:
     return [reader.next()]
+
+
+@read_rule(",")
+def _read_comma(reader: Buffer) -> list[str]:
+    reader.next()
+    if not reader.eof() and reader.peek() == "@":
+        reader.next()
+        return [",@"]
+    return [","]
+
+
+@read_rule("\"")
+def _read_string(reader: Buffer) -> list[str]:
+    reader.next()
+    content: str = ""
+    acc: str = ""
+    while not reader.eof():
+        cur = reader.next()
+        if cur == "\"" and acc != "\\":
+            break
+        if cur != "\\":
+            content += cur
+        acc = cur
+    return [f"\"{content}\""]
 
 
 # ====== Parser ======
@@ -82,12 +107,12 @@ def parse_rule(token):
     return reg
 
 
-@parse_atom("true", re.compile(r"#t"))
+@parse_atom("true", re.compile(r"#t", re.IGNORECASE))
 def _parse_true(matched: re.Match):
     return Boolean(True)
 
 
-@parse_atom("false", re.compile(r"#f"))
+@parse_atom("false", re.compile(r"#f", re.IGNORECASE))
 def _parse_false(matched: re.Match):
     return Boolean(False)
 
@@ -96,13 +121,154 @@ _LETTER = r"[a-z]"
 _DIGIT = r"[0-9]"
 _SPECIAL_INITIAL = rf"[{re.escape("!$%&\\*/:<=>?^_~")}]"
 _INITIAL = rf"(?:{_LETTER}|{_SPECIAL_INITIAL})"
-_SPECIAL_SUBSEQUENT = r"(?:\+|\-|\.:|@)"
+_SPECIAL_SUBSEQUENT = r"(?:\+|\-|\.|@)"
 _SUBSEQUENT = rf"(?:{_INITIAL}|{_DIGIT}|{_SPECIAL_SUBSEQUENT})"
 _NORMAL_IDENTIFIER = rf"{_INITIAL}{_SUBSEQUENT}*"
 _PARTICULAR_IDENTIFIER = r"(?:\+|\-|\.\.\.)"
 @parse_atom("identifier", re.compile(rf"(?:{_NORMAL_IDENTIFIER}|{_PARTICULAR_IDENTIFIER})", re.IGNORECASE))
 def _parse_identifier(matched: re.Match):
     return Symbol(matched.group().lower())
+
+
+@parse_atom("string", re.compile(r"\"(.*)\""))
+def _parse_string(matched: re.Match):
+    return String(matched.group(1))
+
+
+_SIGN = r"(?:[\+\-]?)"
+_RADIX_DIGITS = {
+    2: "01",
+    8: "01234567",
+    10: "0123456789",
+    16: "0123456789abcdef"
+}
+
+_RADIX_TABLE = {"b": 2, "o": 8, "d": 10, "x": 16}
+_EXACTNESS_TABLE = {"i": False, "e": True}
+
+def parse_number(token: str) -> Number | None:
+    s = token.lower()
+
+    radix, exactness = 10, None
+    seen_radix = False
+    seen_exactness = False
+    i = 0
+    while i < len(s) and s[i] == "#":
+        if i + 1 >= len(s):
+            return None
+        c = s[i+1]
+        if c in _RADIX_TABLE:
+            if seen_radix: return None
+            seen_radix = True
+            radix = _RADIX_TABLE[c]
+        elif c in _EXACTNESS_TABLE:
+            if seen_exactness: return None
+            seen_exactness = True
+            exactness = _EXACTNESS_TABLE[c]
+        else:
+            return None
+        i += 2
+    return _parse_complex(s[i:], radix, exactness)
+
+
+def _parse_complex(s: str, radix: int=10, exactness: bool | None=None) -> Number | None:
+    # TODO: @
+    # +i, -i, i
+    if s == "+i" or s == "i":
+        return Number(Fraction(0), Fraction(1)) if exactness is None or exactness else Number(float(0), float(1))
+    if s == "-i":
+        return Number(Fraction(0), Fraction(-1)) if exactness is None or exactness else Number(float(0), float(-1))
+    
+    real: Fraction | float | None
+    rest: str
+
+    real, rest = _scan_real(s, radix=radix, unsigned=False, exactness=exactness)
+
+    if real is None:
+        return None
+    
+    imag_sign = 1
+    imag = None
+    if (s.startswith('+') or s.startswith('-')) and rest == 'i':
+        # parsed <real>i -> imag
+        return Number(Fraction(0), real)
+    
+    if rest:
+        # parsed <real> +|- <ureal> i
+        if rest.startswith('+') or rest.startswith('-'):
+            imag_sign = 1 if rest.startswith('+') else -1
+            if rest in ("+i", "-i"):
+                imag = Fraction(1)
+            else:
+                imag, ii = _scan_real(rest[1:], radix=radix, unsigned=True, exactness=exactness)
+                if ii != 'i':
+                    return None
+        else:
+            return None
+    
+    if imag is None:
+        return Number(real)
+    return Number(real, imag * imag_sign)
+
+
+def _scan_real(s: str, *, radix: int, unsigned: bool, exactness: bool | None) -> tuple[Fraction | float | None, str]:
+    """scan a real number. return a scanned value and the rest string"""
+    digits = set(_RADIX_DIGITS[radix])
+
+    i = 0
+    uinteger = ""
+    prefix = ""
+    if not unsigned:
+        if s.startswith("+"):
+            prefix = "+"
+            i += 1
+        elif s.startswith("-"):
+            prefix = "-"
+            i += 1
+
+    numerator = None
+    denominator = None
+    while i < len(s):
+        char = s[i]
+        if char in digits: # TODO or char == "#" and radix == 10:
+            if numerator is None:
+                uinteger += char
+            else:
+                assert denominator is not None
+                denominator += char
+        elif char == '/':
+            if numerator is None:
+                numerator = uinteger
+                denominator = ""
+            else:
+                return None, s[i:]
+        elif radix == 10:
+            # TODO: decimal
+            break
+        else:
+            break
+        i += 1
+    
+    if not uinteger:
+        return None, s[i:]
+    
+    if numerator is None or denominator is None:
+        res = Fraction(int(prefix + uinteger, radix))
+        if exactness is not None and not exactness:
+            res = float(res)
+        return res, s[i:]
+    
+    if not numerator or not denominator:
+        return None, s[i:]
+    if int(denominator, radix) == 0:
+        return None, s[i:]
+    res = Fraction(int(prefix + numerator, radix), int(denominator, radix))
+    if exactness is not None and not exactness:
+        res = float(res)
+    return res, s[i:]
+        
+        
+
 
 
 @parse_rule("(")
@@ -140,9 +306,10 @@ def _parse_pair(parser: Buffer):
 
 
 def _make_list(lst: list[Value], end: Value = Nil()):
-    if not lst:
-        return end
-    return Pair(lst[0], _make_list(lst[1:], end))
+    acc = end
+    for v in reversed(lst):
+        acc = Pair(v, end)
+    return acc
 
 
 @parse_rule("'")
@@ -150,7 +317,19 @@ def _parse_quote(parser: Buffer):
     return Pair(Symbol("quote"), Pair(parse_expr(parser), Nil()))
 
 
+@parse_rule(",")
+def _parse_unquote(parser: Buffer):
+    return Pair(Symbol("unquote"), Pair(parse_expr(parser), Nil()))
+
+
+@parse_rule("`")
+def _parse_quasiquote(parser: Buffer):
+    return Pair(Symbol("quasiquote"), Pair(parse_expr(parser), Nil()))
+
+
 def parse_expr(parser: Buffer) -> Value:
+    if parser.eof():
+        raise ParseError("eof")
     token = parser.next()
     if token in TOKEN_RULES:
         return TOKEN_RULES[token](parser)
@@ -159,7 +338,10 @@ def parse_expr(parser: Buffer) -> Value:
         matched = pattern.fullmatch(token)
         if matched:
             return handler(matched)
-    raise ParseError
+    n = parse_number(token)
+    if n is not None:
+        return n
+    raise ParseError("ohno")
 
 
 # ====== API ======

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import cast, Callable
 from exception import *
+from fractions import Fraction
 
 
 # ====== Env ======
@@ -56,10 +57,37 @@ class SelfEvaluating(Value):
 
 
 class Number(SelfEvaluating):
-    pass
+    TYPENAME = "number"
+
+    def __init__(self, real: Fraction | float, imag: Fraction | float = Fraction(0)):
+        self.real: Fraction | float = real
+        self.imag: Fraction | float = imag
+
+    @classmethod
+    def Integer(cls, integer: int) -> Number:
+        return cls(Fraction(integer))
+
+    @staticmethod
+    def _render_part(part) -> str:
+        if isinstance(part, Fraction):
+            if part.denominator == 1:
+                return str(part.numerator)
+            return f"{part.numerator}/{part.denominator}"
+        return str(part)
+
+    def _render(self):
+        # TODO inf and nan
+        real_part = self._render_part(self.real)
+        if isinstance(self.imag, Fraction) and self.imag == 0:
+            return real_part
+
+        infix = '+' if self.imag >= 0 else '-'
+        return f"{real_part}{infix}{self._render_part(abs(self.imag))}i"
 
 
 class Boolean(SelfEvaluating):
+    TYPENAME = "boolean"
+    
     def __init__(self, bool: bool):
         self.bool: bool = bool
 
@@ -136,6 +164,15 @@ def to_python_list(scheme_list: Pair | Nil) -> list[Value]:
         res.append(cast(Pair, cur).fst)
         cur = cast(Pair, cur).snd
     return res
+
+
+class String(SelfEvaluating):
+    TYPENAME = "string"
+    def __init__(self, content: str):
+        self.content: str = content
+    
+    def _render(self):
+        return f"\"{self.content}\""
 
 
 class Procedure(SelfEvaluating):
