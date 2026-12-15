@@ -129,3 +129,25 @@ def reg_special_forms():
             execute_exprs = to_python_list(_ensure_list(else_exprs, False))
             return [scheme_evaluate(env, expr) for expr in execute_exprs][-1]
         return Unspecified()
+
+    @special_form("and")
+    def _sf_and(env: Environment, expr: Pair | Nil) -> Value:
+        operands = _ensure_args("and", 0, None, expr)
+        if not operands:
+            return Boolean(True)
+        for e in operands[:-1]:
+            res = scheme_evaluate(env, e)
+            if not Boolean.predicate(res):
+                return res
+        return scheme_evaluate(env, operands[-1])
+
+    @special_form("or")
+    def _sf_or(env: Environment, expr: Pair | Nil) -> Value:
+        operands = _ensure_args("or", 0, None, expr)
+        if not operands:
+            return Boolean(False)
+        for e in operands[:-1]:
+            res = scheme_evaluate(env, e)
+            if Boolean.predicate(res):
+                return res
+        return scheme_evaluate(env, operands[-1])
