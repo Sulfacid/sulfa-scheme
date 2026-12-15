@@ -27,7 +27,7 @@ def reg_special_forms():
         sign = expr.fst
         if not isinstance(sign, Symbol):
             raise NonSymbol(sign)
-        val = expr.snd.fst
+        val = scheme_evaluate(env, expr.snd.fst)
         env.bind(sign.name, val)
         return Unspecified()
 
@@ -55,7 +55,8 @@ def reg_special_forms():
         assert isinstance(expr, Pair) and isinstance(expr.snd, Pair)
         var = _ensure_symbol(expr.fst)
         env.lookup(var.name)
-        env.bind(var.name, expr.snd.fst)
+        val = scheme_evaluate(env, expr.snd.fst)
+        env.bind(var.name, val)
         return Unspecified()
 
 
