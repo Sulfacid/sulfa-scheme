@@ -30,7 +30,7 @@ def load_builtins(bind_to_env: Environment):
         if ii(op1, Symbol) and False: # TODO
             return Boolean(True)
         if ii(op1, Number): # TODO
-            return Boolean(op1 == op2 and op1.is_exact() == op2.exact())
+            return Boolean(op1 == op2 and op1.is_exact() == op2.is_exact())
         if ii(op1, Character) and False: # TODO
             return
         if ii(op1, Nil):

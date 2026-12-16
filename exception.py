@@ -71,7 +71,7 @@ class BadSpecialForm(EvaluaterError):
         suffix = ""
         if msg:
             suffix = ": " + msg
-        super().__init__("bad special form" + msg)
+        super().__init__("bad special form" + suffix)
 
 
 class ArityError(EvaluaterError):

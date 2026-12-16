@@ -79,7 +79,7 @@ class Number(SelfEvaluating):
         if isinstance(real, int):
             real = Fraction(real)
         if isinstance(imag, int):
-            real = Fraction(imag)
+            imag = Fraction(imag)
         if imag == 0:
             if isinstance(real, float) or isinstance(imag, float):
                 real = float(real)
