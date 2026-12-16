@@ -606,7 +606,7 @@ def builtin_proc(name, min_args, max_args):
 #     return name in BUILTIN_TABLE
 
 
-def eqv(val1: Value, val2: Value) -> Value:
+def eqv(val1: Value, val2: Value) -> Boolean | Unspecified:
     ii = isinstance
     if type(val1) != type(val2):
         return Boolean(False)

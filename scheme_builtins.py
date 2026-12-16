@@ -25,7 +25,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("eqv?", 2, 2)
     def _builtin_eqv(env, op1, op2) -> Boolean | Unspecified:
-        return scheme_eqv(op1, op2)
+        return eqv(op1, op2)
 
 
     # ======== Number ========
