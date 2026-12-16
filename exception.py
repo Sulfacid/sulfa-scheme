@@ -75,6 +75,19 @@ class InvalidSignature(EvaluaterError):
         super().__init__("invalid signature" + suffix)
 
 
-class ImmutablePair(EvaluaterError):
-    def __init__(self, pair):
-        super().__init__("this pair is immutable")
+class Immutable(EvaluaterError):
+    def __init__(self, val):
+        super().__init__(f"mutate a literal pair/string")
+
+
+class AccessToUninitialized(EvaluaterError):
+    def __init__(self):
+        super().__init__(f"access to an uninitialized character")
+
+
+class OutOfRange(EvaluaterError):
+    def __init__(self, min: int | None, max: int | None, got: int):
+        min_text = f"min {min}" if min is not None else ""
+        max_text = f"max {max}" if max is not None else ""
+        infix = (min_text + ' ' + max_text).strip()
+        super().__init__(f"out of range. {infix}, but got {got}")

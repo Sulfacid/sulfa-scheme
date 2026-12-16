@@ -1,18 +1,11 @@
 from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment, is_list, make_list, ensure_list
 from evaluater import eqv
 from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure, Value
-from exception import ImmutablePair, TypeMismatch
+from exception import TypeMismatch
 import sys
 import math
 from itertools import product
 from typing import cast
-
-
-def _ensure_mutable_pair(val: Value) -> Pair:
-    val = Pair.ensure_pair(val)
-    if val.immutable:
-        raise ImmutablePair(val)
-    return val
 
 
 def load_builtins(bind_to_env: Environment):
@@ -261,14 +254,12 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("set-car!", 2, 2)
     def _builtin_set_car(env, pair, obj) -> Unspecified:
-        pair = _ensure_mutable_pair(pair)
-        pair.fst = obj
+        Pair.ensure_pair(pair).set_fst(obj)
         return Unspecified()
 
     @builtin_proc("set-cdr!", 2, 2)
     def _builtin_set_cdr(env, pair, obj) -> Unspecified:
-        pair = _ensure_mutable_pair(pair)
-        pair.snd = obj
+        Pair.ensure_pair(pair).set_snd(obj)
         return Unspecified()
 
     @builtin_proc("null?", 1, 1)
@@ -296,10 +287,13 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("append", 0, None)
     def _builtin_append(env, *ops) -> Pair | Nil:
-        ops = [ensure_list(op, nullable=True) for op in ops]
+        if not ops:
+            return Nil()
+        accs = [ensure_list(op, nullable=True) for op in ops[:-1]]
+        rest = ops[-1]
         res = Nil()
         res_cur = None
-        for op in ops:
+        for op in accs:
             op_cur = op
             while not isinstance(op_cur, Nil):
                 op_cur = cast(Pair, op_cur)
@@ -311,6 +305,11 @@ def load_builtins(bind_to_env: Environment):
                     res_cur.snd = Pair(op_cur.fst, Nil())
                     res_cur = res_cur.snd
                 op_cur = op_cur.snd
+        if isinstance(res, Nil):
+            res = rest
+        else:
+            assert res_cur is not None
+            res_cur.snd = rest
         return res
 
     @builtin_proc("reverse", 1, 1)
@@ -390,7 +389,7 @@ def load_builtins(bind_to_env: Environment):
         def _cmp_ci(env, *ops) -> Boolean:
             for op in ops:
                 Character.ensure_char(op)
-            return Boolean(all([getattr(ops[i].downcase(), method)(ops[i + 1]) for i in range(len(ops) - 1)]))
+            return Boolean(all([getattr(ops[i].fold(), method)(ops[i + 1].fold()) for i in range(len(ops) - 1)]))
         return _cmp, _cmp_ci
 
     _char_cmps = {symbol: _make_char_cmp(method) for symbol, method in (
@@ -440,6 +439,129 @@ def load_builtins(bind_to_env: Environment):
     # ======== String ========
 
 
+    @builtin_proc("string?", 1, 1)
+    def _builtin_is_string(env, op) -> Boolean:
+        return Boolean(isinstance(op, String))
+
+    @builtin_proc("make-string", 1, 2)
+    def _builtin_make_string(env, op1, op2=None) -> String:
+        try:
+            k = int(Number.ensure_integer(op1).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op1)
+        if k < 0:
+            raise TypeMismatch("non-negative integer", op1)
+        return String.make_string(k, None if op2 is None else Character.ensure_char(op2).val)
+
+    @builtin_proc("string", 0, None)
+    def _builtin_string(env, *ops) -> String:
+        return String.make_string_from_chars([Character.ensure_char(op).val for op in ops])
+
+    @builtin_proc("string-length", 1, 1)
+    def _builtin_string_length(env, op) -> Number:
+        return Number.Integer(len(String.ensure_string(op)))
+
+    @builtin_proc("string-ref", 2, 2)
+    def _builtin_string_ref(env, op1, op2) -> Character:
+        s = String.ensure_string(op1)
+        try:
+            k = int(Number.ensure_integer(op2).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op2)
+        if k < 0:
+            raise TypeMismatch("non-negative integer", op2)
+        return s.ref(k)
+
+    @builtin_proc("string-set!", 3, 3)
+    def _builtin_string_set(env, op1, op2, op3) -> Unspecified:
+        s = String.ensure_string(op1)
+        try:
+            k = int(Number.ensure_integer(op2).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op2)
+        if k < 0:
+            raise TypeMismatch("non-negative integer", op2)
+        s.set(k, Character.ensure_char(op3))
+        return Unspecified()
+
+    @builtin_proc("substring", 3, 3)
+    def _builtin_substring(env, op1, op2, op3) -> String:
+        s = String.ensure_string(op1)
+        try:
+            k1 = int(Number.ensure_integer(op2).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op2)
+        try:
+            k2 = int(Number.ensure_integer(op3).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op3)
+        if k1 < 0:
+            raise TypeMismatch("non-negative integer", op2)
+        if k2 < 0:
+            raise TypeMismatch("non-negative integer", op3)
+        return s.sub(k1, k2)
+
+    @builtin_proc("string-append", 0, None)
+    def _builtin_string_append(env, *ops) -> String:
+        content = ""
+        for op in ops:
+            content += String.ensure_string(op).content()
+        return String.make_string_from_chars(list(content))
+
+    @builtin_proc("string-copy", 1, 1)
+    def _builtin_string_copy(env, op) -> String:
+        return String.make_string_from_chars(list(String.ensure_string(op).content()))
+
+    @builtin_proc("string-fill!", 2, 2)
+    def _builtin_string_fill(env, op1, op2) -> Unspecified:
+        s = String.ensure_string(op1)
+        c = Character.ensure_char(op2)
+        s.fill(c)
+        return Unspecified()
+
+    @builtin_proc("string->list", 1, 1)
+    def _builtin_string2list(env, op) -> Pair | Nil:
+        s = String.ensure_string(op)
+        res = Nil()
+        res_cur: Pair | None = None
+        for k in range(len(s)):
+            c = s.ref(k)
+            if isinstance(res, Nil):
+                res = Pair(c, Nil())
+                res_cur = res
+            else:
+                assert res_cur is not None
+                res_cur.snd = Pair(c, Nil())
+                res_cur = res_cur.snd
+        return res
+
+    @builtin_proc("list->string", 1, 1)
+    def _builtin_list2string(env, op) -> String:
+        lst = ensure_list(op, nullable=True)
+        chars: list[str] = []
+        while not isinstance(lst, Nil):
+            lst = cast(Pair, lst)
+            chars.append(Character.ensure_char(lst.fst).val)
+            lst = lst.snd
+        return String.make_string_from_chars(chars)
+
+    def _make_string_cmp(method):
+        def _cmp(env, *ops) -> Boolean:
+            for op in ops:
+                String.ensure_string(op)
+            return Boolean(all([getattr(ops[i], method)(ops[i + 1]) for i in range(len(ops) - 1)]))
+        def _cmp_ci(env, *ops) -> Boolean:
+            for op in ops:
+                String.ensure_string(op)
+            return Boolean(all([getattr(ops[i].fold(), method)(ops[i + 1].fold()) for i in range(len(ops) - 1)]))
+        return _cmp, _cmp_ci
+
+    _string_cmps = {symbol: _make_string_cmp(method) for symbol, method in (
+        ("=", "__eq__"), ("<", "__lt__"), ("<=", "__le__"), (">", "__gt__"), (">=", "__ge__"),
+    )}
+    for symbol, (fn1, fn2) in _string_cmps.items():
+        builtin_proc(f"string{symbol}?", 2, None)(fn1)
+        builtin_proc(f"string-ci{symbol}?", 2, None)(fn2)
     
     
     # ======== END ========

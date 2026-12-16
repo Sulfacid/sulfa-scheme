@@ -164,7 +164,7 @@ def _parse_identifier(matched: re.Match):
 
 @parse_atom("string", re.compile(r"\"(.*)\"", re.DOTALL))
 def _parse_string(matched: re.Match):
-    return String(matched.group(1))
+    return String.literal(matched.group(1))
 
 
 @parse_atom("char", re.compile(r"#\\(.|space|newline)", re.IGNORECASE))

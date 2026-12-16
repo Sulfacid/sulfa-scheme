@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import cast, Callable
-from exception import UnknownIdentifier, ArityError, NotCallable, NonSymbol, InvalidSignature, ZeroDivision, TypeMismatch
+from exception import (UnknownIdentifier, ArityError, NotCallable, NonSymbol, InvalidSignature, 
+                       ZeroDivision, TypeMismatch, Immutable, AccessToUninitialized, OutOfRange)
 from fractions import Fraction
 import math
 
@@ -73,7 +74,7 @@ class Symbol(Value):
         return val
 
     def to_string(self) -> String:
-        return String(self.name)
+        return String.literal(self.name)
 
 
 class SelfEvaluating(Value):
@@ -255,7 +256,12 @@ class Number(SelfEvaluating):
             return quotient, flag, flag + other
 
     def to_char(self) -> Character:
-        return Character(chr(int(Number.ensure_integer(self).real)))
+        k = int(Number.ensure_integer(self).real)
+        try:
+            res = chr(k)
+        except ValueError:
+            raise TypeMismatch("char-able integer", self)
+        return Character(res)
 
     @staticmethod
     def gcd(*numbers: Number) -> Number:
@@ -382,10 +388,13 @@ class Character(SelfEvaluating):
         return val
 
     def upcase(self) -> Character:
-        return Character(self.val.upper())
+        return Character(_simple_upper(self.val))
 
     def downcase(self) -> Character:
-        return Character(self.val.lower())
+        return Character(_simple_lower(self.val))
+
+    def fold(self) -> Character:
+        return Character(_fold_char(self.val))
 
     def to_int(self) -> Number:
         return Number.Integer(ord(self.val))
@@ -500,6 +509,16 @@ class Pair(Value):
             raise TypeMismatch("pair", val)
         return val
 
+    def set_fst(self, val: Value):
+        if self.immutable:
+            raise Immutable(self)
+        self.fst = val
+
+    def set_snd(self, val: Value):
+        if self.immutable:
+            raise Immutable(self)
+        self.snd = val
+
 
 def make_list(lst: list[Value], *, immutable: bool = False) -> Pair | Nil:
     acc = Nil()
@@ -553,14 +572,33 @@ def to_python_list(scheme_list: Pair | Nil) -> list[Value]:
 
 class String(SelfEvaluating):
     TYPENAME = "string"
-    def __init__(self, content: str):
-        self.content: str = content
+    def __init__(self, content, *, immutable=False):
+        self.stored: list[str | None] = list(content)
+        self.immutable = immutable
     
     def _render(self):
-        return f"\"{self.content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+        if None in self.stored:
+            return "#<include-uninitialized>"
+        content = self.content()
+        return f"\"{content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
 
     def __hash__(self):
-        return hash(self.content)
+        return hash(tuple(self.stored))
+
+    def __eq__(self, other):
+            return self.content() == other.content()
+    
+    def __lt__(self, other) -> bool:
+        return self.content() < other.content()
+
+    def __le__(self, other) -> bool:
+        return self == other or self < other
+
+    def __gt__(self, other) -> bool:
+        return not self <= other
+
+    def __ge__(self, other) -> bool:
+        return not self < other
 
     @staticmethod
     def ensure_string(val: Value) -> String:
@@ -569,7 +607,84 @@ class String(SelfEvaluating):
         return val
 
     def to_symbol(self) -> Symbol:
-        return Symbol(self.content)
+        return Symbol(self.content())
+
+    def content(self) -> str:
+        if None in self.stored:
+            raise AccessToUninitialized
+        return ''.join(cast(list[str], self.stored))
+
+    @classmethod
+    def literal(cls, content: str):
+        return cls(list(content), immutable=True)
+
+    @classmethod
+    def make_string(cls, length: int, char: str | None):
+        assert length >= 0 and (char is None or len(char) == 1)
+        return cls([char] * length)
+
+    @classmethod
+    def make_string_from_chars(cls, chars: list[str]):
+        assert all(len(c) == 1 for c in chars)
+        return cls(chars)
+
+    def __len__(self):
+        return len(self.stored)
+
+    def ref(self, k: int) -> Character:
+        if not 0 <= k < len(self.stored):
+            raise OutOfRange(0, len(self.stored) - 1, k)
+        char = self.stored[k]
+        if char is None:
+            raise AccessToUninitialized
+        return Character(char)
+
+    def set(self, k: int, char: Character):
+        if not 0 <= k < len(self.stored):
+            raise OutOfRange(0, len(self.stored) - 1, k)
+        if self.immutable:
+            raise Immutable(self)
+        self.stored[k] = char.val
+
+    def fill(self, char: Character):
+        if self.immutable:
+            raise Immutable(self)
+        for i in range(len(self.stored)):
+            self.stored[i] = char.val
+
+    def sub(self, start, end) -> String:
+        if not 0 <= start <= len(self.stored):
+            raise OutOfRange(0, len(self.stored), start)
+        if not 0 <= end <= len(self.stored):
+            raise OutOfRange(0, len(self.stored), end)
+        if not start <= end:
+            raise OutOfRange(start, None, end)
+        substr = self.stored[start:end]
+        if None in substr:
+            raise AccessToUninitialized
+        return String.make_string_from_chars(cast(list[str], substr))
+
+    def fold(self) -> String:
+        return String(_fold_string(self.content()), immutable=self.immutable)
+
+
+def _simple_upper(c: str) -> str:
+    r = c.upper()
+    return r if len(r) == 1 else c
+
+def _simple_lower(c: str) -> str:
+    r = c.lower()
+    return r if len(r) == 1 else c
+
+def _fold_char(c: str) -> str:
+    r = c.casefold()
+    return r if len(r) == 1 else c
+
+def _fold_string(s: str) -> str:
+    return ''.join(_fold_char(c) for c in s)
+
+def _map_string(s: str, fn) -> str:
+    return ''.join(fn(c) for c in s)
 
 
 class Procedure(SelfEvaluating):
