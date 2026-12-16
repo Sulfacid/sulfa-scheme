@@ -21,6 +21,8 @@ class Shell:
                     print(scheme_render(scheme_evaluate(global_env, expr)))
             except SchemeError as error:
                 print("Error:", error)
+            except KeyboardInterrupt:
+                print("\nKeyboardInterrupt")
 
 
 if __name__ == "__main__":
