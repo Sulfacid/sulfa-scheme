@@ -241,3 +241,12 @@ def reg_special_forms():
         for n, v in evaluated_binding:
             new_env.bind(n, v)
         return scheme_evaluate_seq(new_env, body)
+
+    @special_form("begin")
+    def _sf_begin(env: Environment, expr: Pair | Nil) -> Value:
+        operands = _ensure_args("begin", 1, None, expr)
+        return scheme_evaluate_seq(env, operands)
+
+    # @special_form("quasiquote")
+    # def _sf_quasiquote(env: Environment, expr: Pair | Nil) -> Value:
+    #     parts = _ensure_args("quote", 1, 1, expr)[0]
