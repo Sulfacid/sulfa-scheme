@@ -500,7 +500,7 @@ class String(SelfEvaluating):
         self.content: str = content
     
     def _render(self):
-        return f"\"{self.content}\""
+        return f"\"{self.content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
 
     def __hash__(self):
         return hash(self.content)

@@ -77,16 +77,26 @@ def _read_comma(reader: Buffer) -> list[str]:
 def _read_string(reader: Buffer) -> list[str] | None:
     reader.next()
     content: str = ""
-    acc: str = ""
+    escape: bool = False
     while True:
         if reader.eof():
-            return ["\""]
+            raise UnclosedError
         cur = reader.next()
-        if cur == "\"" and acc != "\\":
-            break
-        if cur != "\\":
-            content += cur
-        acc = cur
+        if escape:
+            if cur == "\"":
+                content += "\""
+            elif cur == "\\":
+                content += "\\"
+            else:
+                raise InvalidSyntax(f"improper escape \\{cur}")
+            escape = False
+        else:
+            if cur == "\"":
+                break
+            if cur == "\\":
+                escape = True
+            else:
+                content += cur
     return [f"\"{content}\""]
 
 @read_rule("#")
@@ -149,7 +159,7 @@ def _parse_identifier(matched: re.Match):
     return Symbol(matched.group().lower())
 
 
-@parse_atom("string", re.compile(r"\"(.*)\""))
+@parse_atom("string", re.compile(r"\"(.*)\"", re.DOTALL))
 def _parse_string(matched: re.Match):
     return String(matched.group(1))
 
