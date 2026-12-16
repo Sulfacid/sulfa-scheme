@@ -1,6 +1,6 @@
 from evaluater import special_form, scheme_evaluate, Pair, to_python_list, scheme_evaluate_seq
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
-from exception import BadSpecialForm, MalformedList, NonSymbol, ArityError, WrongOperandType
+from exception import BadSpecialForm, MalformedList, NonSymbol, ArityError, WrongOperandType, UnknownIdentifier
 from typing import cast
 
 
@@ -29,6 +29,16 @@ def _ensure_symbol(val: Value) -> Symbol:
     if not isinstance(val, Symbol):
         raise NonSymbol(val)
     return val
+
+
+def _is_aux_keyword(env: Environment, val: Value, name: str) -> bool:
+    if not isinstance(val, Symbol) or val.name != name:
+        return False
+    try:
+        env.lookup(name)
+    except UnknownIdentifier:
+        return True
+    return False
 
 
 class _EvaluateUninitialized(Exception):
@@ -119,7 +129,7 @@ def reg_special_forms():
             clause = to_python_list(_ensure_list(clause, False))
             test_expr = clause[0]
             is_else = False
-            if place == len(operands) - 1 and isinstance(clause[0], Symbol) and clause[0].name == "else":
+            if place == len(operands) - 1 and _is_aux_keyword(env, clause[0], "else"):
                 is_else = True
                 test_res = Boolean(True)
             else:
@@ -129,7 +139,7 @@ def reg_special_forms():
                 if is_else and not execute_exprs:
                     raise BadSpecialForm
                 if not is_else and len(execute_exprs) == 2:
-                    if isinstance(execute_exprs[0], Symbol) and execute_exprs[0].name == "=>":
+                    if _is_aux_keyword(env, execute_exprs[0], "=>"):
                         return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
                 return scheme_evaluate_seq(env, execute_exprs, test_res)
         return Unspecified()
@@ -145,7 +155,7 @@ def reg_special_forms():
         for i, clause in enumerate(clauses):
             clause = cast(Pair, _ensure_list(clause, False))
             datum_exprs, exprs = clause.fst, clause.snd
-            if i == len(clauses) - 1 and isinstance(datum_exprs, Symbol) and datum_exprs.name == "else":
+            if i == len(clauses) - 1 and _is_aux_keyword(env, datum_exprs, "else"):
                 else_exprs = exprs
                 continue
             datum_exprs_lst = to_python_list(_ensure_list(datum_exprs, True))
