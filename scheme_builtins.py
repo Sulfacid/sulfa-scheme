@@ -357,6 +357,90 @@ def load_builtins(bind_to_env: Environment):
             k -= 1
         assert isinstance(res, (Nil, Pair))
         return _car(env, res)
+
+
+    # ======== Symbol ========
+
+
+    @builtin_proc("symbol?", 1, 1)
+    def _builtin_is_symbol(env, op) -> Boolean:
+        return Boolean(isinstance(op, Symbol))
+
+    @builtin_proc("symbol->string", 1, 1)
+    def _builtin_symbol2string(env, op) -> String:
+        return Symbol.ensure_symbol(op).to_string()
+
+    @builtin_proc("string->symbol", 1, 1)
+    def _builtin_string2symbol(env, op) -> Symbol:
+        return String.ensure_string(op).to_symbol()
+
+
+    # ======== Character ========
+
+    
+    @builtin_proc("char?", 1, 1)
+    def _builtin_is_char(env, op) -> Boolean:
+        return Boolean(isinstance(op, Character))
+
+    def _make_char_cmp(method):
+        def _cmp(env, *ops) -> Boolean:
+            for op in ops:
+                Character.ensure_char(op)
+            return Boolean(all([getattr(ops[i], method)(ops[i + 1]) for i in range(len(ops) - 1)]))
+        def _cmp_ci(env, *ops) -> Boolean:
+            for op in ops:
+                Character.ensure_char(op)
+            return Boolean(all([getattr(ops[i].downcase(), method)(ops[i + 1]) for i in range(len(ops) - 1)]))
+        return _cmp, _cmp_ci
+
+    _char_cmps = {symbol: _make_char_cmp(method) for symbol, method in (
+        ("=", "__eq__"), ("<", "__lt__"), ("<=", "__le__"), (">", "__gt__"), (">=", "__ge__"),
+    )}
+    for symbol, (fn1, fn2) in _char_cmps.items():
+        builtin_proc(f"char{symbol}?", 2, None)(fn1)
+        builtin_proc(f"char-ci{symbol}?", 2, None)(fn2)
+
+    @builtin_proc("char-alphabetic?", 1, 1)
+    def _builtin_char_is_alpha(env, op) -> Boolean:
+        return Boolean(Character.ensure_char(op).is_alpha())
+
+    @builtin_proc("char-numeric?", 1, 1)
+    def _builtin_char_is_numeric(env, op) -> Boolean:
+        return Boolean(Character.ensure_char(op).is_numeric())
+
+    @builtin_proc("char-whitespace?", 1, 1)
+    def _builtin_char_is_whitespace(env, op) -> Boolean:
+        return Boolean(Character.ensure_char(op).is_whitespace())
+
+    @builtin_proc("char-upper-case?", 1, 1)
+    def _builtin_char_is_upper(env, op) -> Boolean:
+        return Boolean(Character.ensure_char(op).is_upper())
+
+    @builtin_proc("char-lower-case?", 1, 1)
+    def _builtin_char_is_lower(env, op) -> Boolean:
+        return Boolean(Character.ensure_char(op).is_lower())
+
+    @builtin_proc("char->integer", 1, 1)
+    def _builtin_char2int(env, op) -> Number:
+        return Character.ensure_char(op).to_int()
+
+    @builtin_proc("integer->char", 1, 1)
+    def _builtin_int2char(env, op) -> Character:
+        return Number.ensure_integer(op).to_char()
+
+    @builtin_proc("char-upcase", 1, 1)
+    def _builtin_char_upcase(env, op) -> Character:
+        return Character.ensure_char(op).upcase()
+
+    @builtin_proc("char-downcase", 1, 1)
+    def _builtin_char_downcase(env, op) -> Character:
+        return Character.ensure_char(op).downcase()
+
+
+    # ======== String ========
+
+
+    
     
     # ======== END ========
 

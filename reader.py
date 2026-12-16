@@ -109,9 +109,12 @@ def _read_char_vector(reader: Buffer) -> list[str] | None:
         return ["#("]
     if reader.peek() == '\\':
         reader.next()
-        char = ""
-        while not reader.eof() and reader.peek() not in DELIMITER:
-            char += reader.next()
+        if reader.eof():
+            return ["#\\"]
+        char: str = reader.next()
+        if char.isalpha():
+            while not reader.eof() and reader.peek() not in DELIMITER:
+                char += reader.next()
         return [f"#\\{char}"]
             
     return ["#" + read_atom(reader)]

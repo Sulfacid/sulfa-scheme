@@ -1,6 +1,6 @@
 from evaluater import special_form, scheme_evaluate, Pair, to_python_list, ensure_list, scheme_evaluate_seq
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
-from exception import BadSpecialForm, NonSymbol, ArityError, UnknownIdentifier, InvalidSignature
+from exception import BadSpecialForm, ArityError, UnknownIdentifier, InvalidSignature
 from typing import cast
 
 
@@ -11,12 +11,6 @@ def _ensure_args(name, min: int, max: int | None, got):
     if max is not None and len(lst) > max:
         raise ArityError(max, len(lst))
     return lst
-
-
-def _ensure_symbol(val: Value) -> Symbol:
-    if not isinstance(val, Symbol):
-        raise NonSymbol(val)
-    return val
 
 
 def _is_aux_keyword(env: Environment, val: Value, name: str) -> bool:
@@ -68,11 +62,11 @@ def reg_special_forms():
         assert isinstance(expr, Pair) and isinstance(expr.snd, Pair)
         sign = expr.fst
         if isinstance(sign, Pair):
-            name = _ensure_symbol(sign.fst).name
+            name = Symbol.ensure_symbol(sign.fst).name
             val = _sf_lambda(env, Pair(sign.snd, expr.snd))
         else:
             _ensure_args("define", 2, 2, expr)
-            name = _ensure_symbol(sign).name
+            name = Symbol.ensure_symbol(sign).name
             val = scheme_evaluate(env, expr.snd.fst)
         env.bind(name, val)
         return Unspecified()
@@ -96,7 +90,7 @@ def reg_special_forms():
     def _sf_sete(env: Environment, expr: Pair | Nil) -> Unspecified:
         _ensure_args("set!", 2, 2, expr)
         assert isinstance(expr, Pair) and isinstance(expr.snd, Pair)
-        var = _ensure_symbol(expr.fst)
+        var = Symbol.ensure_symbol(expr.fst)
         bind_env = Environment.where(env, var.name)
         val = scheme_evaluate(env, expr.snd.fst)
         bind_env.bind(var.name, val)
@@ -194,7 +188,7 @@ def reg_special_forms():
         seen_name = set()
         for binding_raw in bindings:
             binding = _ensure_args("", 2, 2, binding_raw)
-            symbol = _ensure_symbol(binding[0])
+            symbol = Symbol.ensure_symbol(binding[0])
             if symbol.name in seen_name:
                 raise BadSpecialForm("duplicate binding")
             seen_name.add(symbol.name)
@@ -212,7 +206,7 @@ def reg_special_forms():
         else:
             for binding_raw in bindings:
                 binding = _ensure_args("", 2, 2, binding_raw)
-                symbol = _ensure_symbol(binding[0])
+                symbol = Symbol.ensure_symbol(binding[0])
                 cur_env = Environment(cur_env)
                 cur_env.bind(symbol.name, scheme_evaluate(cur_env, binding[1]))
         return scheme_evaluate_seq(cur_env, body)
@@ -228,13 +222,13 @@ def reg_special_forms():
         bindings = [_ensure_args("", 2, 2, b) for b in to_python_list(ensure_list(operands[0], nullable=True))]
 
         for binding in bindings:
-            symbol = _ensure_symbol(binding[0])
+            symbol = Symbol.ensure_symbol(binding[0])
             if symbol.name in seen_name:
                 raise BadSpecialForm("duplicate binding") 
             seen_name.add(symbol.name)
             new_env.bind(symbol.name, _Uninitialized())
         for binding in bindings:
-            symbol = _ensure_symbol(binding[0])
+            symbol = Symbol.ensure_symbol(binding[0])
             try:
                 evaluated_binding.append((symbol.name, scheme_evaluate(new_env, binding[1])))
             except _EvaluateUninitialized:

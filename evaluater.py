@@ -66,6 +66,15 @@ class Symbol(Value):
     def __hash__(self):
         return hash(self.name)
 
+    @staticmethod
+    def ensure_symbol(val: Value) -> Symbol:
+        if not isinstance(val, Symbol):
+            raise NonSymbol(val)
+        return val
+
+    def to_string(self) -> String:
+        return String(self.name)
+
 
 class SelfEvaluating(Value):
     def _evaluate(self, env):
@@ -245,6 +254,9 @@ class Number(SelfEvaluating):
         else:
             return quotient, flag, flag + other
 
+    def to_char(self) -> Character:
+        return Character(chr(int(Number.ensure_integer(self).real)))
+
     @staticmethod
     def gcd(*numbers: Number) -> Number:
         if not numbers:
@@ -347,6 +359,51 @@ class Character(SelfEvaluating):
 
     def __hash__(self):
         return hash(self.val)
+
+    def __eq__(self, other):
+        return self.val == other.val
+
+    def __lt__(self, other) -> bool:
+        return self.val < other.val
+
+    def __le__(self, other) -> bool:
+        return self == other or self < other
+
+    def __gt__(self, other) -> bool:
+        return not self <= other
+
+    def __ge__(self, other) -> bool:
+        return not self < other
+
+    @staticmethod
+    def ensure_char(val: Value) -> Character:
+        if not isinstance(val, Character):
+            raise TypeMismatch("character", val)
+        return val
+
+    def upcase(self) -> Character:
+        return Character(self.val.upper())
+
+    def downcase(self) -> Character:
+        return Character(self.val.lower())
+
+    def to_int(self) -> Number:
+        return Number.Integer(ord(self.val))
+
+    def is_alpha(self) -> bool:
+        return self.val.isalpha()
+
+    def is_numeric(self) -> bool:
+        return self.val.isdigit()
+
+    def is_whitespace(self) -> bool:
+        return self.val.isspace()
+
+    def is_upper(self) -> bool:
+        return self.val.isupper()
+
+    def is_lower(self) -> bool:
+        return self.val.islower()
 
 
 class Vector(Value):
@@ -505,6 +562,15 @@ class String(SelfEvaluating):
     def __hash__(self):
         return hash(self.content)
 
+    @staticmethod
+    def ensure_string(val: Value) -> String:
+        if not isinstance(val, String):
+            raise TypeMismatch("string", val)
+        return val
+
+    def to_symbol(self) -> Symbol:
+        return Symbol(self.content)
+
 
 class Procedure(SelfEvaluating):
     TYPENAME = "procedure"
@@ -517,19 +583,17 @@ class Procedure(SelfEvaluating):
             cur = parameters
             seen_name = set()
             while not isinstance(cur, Nil):
-                if not isinstance(cur.fst, Symbol):
-                    raise NonSymbol(cur.fst)
-                if cur.fst.name in seen_name:
+                symbol = Symbol.ensure_symbol(cur.fst)
+                if symbol.name in seen_name:
                     raise InvalidSignature("duplicate parameters")
-                seen_name.add(cur.fst.name)
-                self.parameters.append(cur.fst.name)
+                seen_name.add(symbol.name)
+                self.parameters.append(symbol.name)
 
                 if not isinstance(cur.snd, (Nil, Pair)):
-                    if not isinstance(cur.snd, Symbol):
-                        raise NonSymbol(cur.snd)
-                    if cur.snd.name in seen_name:
+                    rest_symbol = Symbol.ensure_symbol(cur.snd)
+                    if rest_symbol.name in seen_name:
                         raise InvalidSignature("duplicate parameters")
-                    self.param_rest = cur.snd.name
+                    self.param_rest = rest_symbol.name
                     break
                 cur = cur.snd
         self.body: Pair = body
