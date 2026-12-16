@@ -1,6 +1,7 @@
 from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment, is_list, make_list, ensure_list
+from evaluater import eqv
 from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure, Value
-from exception import ImmutablePair
+from exception import ImmutablePair, TypeMismatch
 import sys
 import math
 from itertools import product
@@ -24,26 +25,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("eqv?", 2, 2)
     def _builtin_eqv(env, op1, op2) -> Boolean | Unspecified:
-        ii = isinstance
-        if type(op1) != type(op2):
-            return Boolean(False)
-        
-        if ii(op1, Boolean):
-            return Boolean(op1.val == op2.val)
-        if ii(op1, Symbol) and False: # TODO
-            return Boolean(True)
-        if ii(op1, Number): # TODO
-            return Boolean(op1 == op2 and op1.is_exact() == op2.is_exact())
-        if ii(op1, Character) and False: # TODO
-            return
-        if ii(op1, Nil):
-            return Boolean(True)
-        if ii(op1, (Pair, Vector, String)):
-            return Boolean(op1 is op2)
-        if ii(op1, Procedure):
-            return Boolean(op1 is op2)
-        
-        return Unspecified()
+        return scheme_eqv(op1, op2)
 
 
     # ======== Number ========
@@ -289,7 +271,92 @@ def load_builtins(bind_to_env: Environment):
         pair.snd = obj
         return Unspecified()
 
-    @builtin_proc("")
+    @builtin_proc("null?", 1, 1)
+    def _builtin_is_null(env, op) -> Boolean:
+        return Boolean(isinstance(op, Nil))
+
+    @builtin_proc("list?", 1, 1)
+    def _builtin_is_list(env, op) -> Boolean:
+        return Boolean(is_list(op))
+
+    @builtin_proc("list", 0, None)
+    def _builtin_list(env, *ops) -> Pair | Nil:
+        if not ops:
+            return Nil()
+        return make_list(list(ops))
+
+    @builtin_proc("length", 1, 1)
+    def _builtin_length(env, op) -> Number:
+        op = ensure_list(op, nullable=True)
+        length = 0
+        while not isinstance(op, Nil):
+            length += 1
+            op = cast(Pair, op).snd
+        return Number.Integer(length)
+
+    @builtin_proc("append", 0, None)
+    def _builtin_append(env, *ops) -> Pair | Nil:
+        ops = [ensure_list(op, nullable=True) for op in ops]
+        res = Nil()
+        res_cur = None
+        for op in ops:
+            op_cur = op
+            while not isinstance(op_cur, Nil):
+                op_cur = cast(Pair, op_cur)
+                if isinstance(res, Nil):
+                    res = Pair(op_cur.fst, Nil())
+                    res_cur = res
+                else:
+                    assert res_cur is not None
+                    res_cur.snd = Pair(op_cur.fst, Nil())
+                    res_cur = res_cur.snd
+                op_cur = op_cur.snd
+        return res
+
+    @builtin_proc("reverse", 1, 1)
+    def _builtin_reverse(env, op) -> Pair | Nil:
+        op = ensure_list(op, nullable=True)
+        res = Nil()
+        cur = op
+        while not isinstance(cur, Nil):
+            cur = cast(Pair, cur)
+            res = Pair(cur.fst, res)
+            cur = cur.snd
+        return res
+
+    @builtin_proc("list-tail", 2, 2)
+    def _builtin_list_tail(env, op1, op2) -> Pair | Nil:
+        op1 = ensure_list(op1, nullable=True)
+        try:
+            op2 = Number.ensure_integer(op2)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op2)
+        if op2 < Number.Integer(0):
+            raise TypeMismatch("non-negative integer", op2)
+        k = int(op2.real)
+        res = op1
+        while k > 0:
+            res = _cdr(env, res)
+            k -= 1
+        assert isinstance(res, (Nil, Pair))
+        return res
+
+    @builtin_proc("list-ref", 2, 2)
+    def _builtin_list_ref(env, op1, op2) -> Value:
+        op1 = ensure_list(op1, nullable=True)
+        try:
+            op2 = Number.ensure_integer(op2)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op2)
+        if op2 < Number.Integer(0):
+            raise TypeMismatch("non-negative integer", op2)
+        k = int(op2.real)
+        res = op1
+        while k > 0:
+            res = _cdr(env, res)
+            k -= 1
+        assert isinstance(res, (Nil, Pair))
+        return _car(env, res)
     
     # ======== END ========
 

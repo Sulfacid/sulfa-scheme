@@ -606,6 +606,29 @@ def builtin_proc(name, min_args, max_args):
 #     return name in BUILTIN_TABLE
 
 
+def eqv(val1: Value, val2: Value) -> Value:
+    ii = isinstance
+    if type(val1) != type(val2):
+        return Boolean(False)
+    
+    if ii(val1, Boolean):
+        return Boolean(val1.val == cast(Boolean, val2).val)
+    if ii(val1, Symbol) and False: # TODO
+        return Boolean(True)
+    if ii(val1, Number): # TODO
+        return Boolean(val1 == val2 and val1.is_exact() == cast(Number, val2).is_exact())
+    if ii(val1, Character) and False: # TODO
+        return
+    if ii(val1, Nil):
+        return Boolean(True)
+    if ii(val1, (Pair, Vector, String)):
+        return Boolean(val1 is val2)
+    if ii(val1, Procedure):
+        return Boolean(val1 is val2)
+    
+    return Unspecified()
+
+
 # ====== API ======
 
 def scheme_evaluate(env: Environment, val: Value) -> Value:
