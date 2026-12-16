@@ -37,9 +37,9 @@ class TypeMismatch(EvaluaterError):
     pass
 
 
-class WrongOperandType(TypeMismatch):
-    def __init__(self, operator_name, place: int, got: evaluater.Value):
-        super().__init__(f"Operand `{place} for `{operator_name}` has wrong type: `{got.TYPENAME}`")
+# class InvalidParameter(TypeMismatch):
+#     def __init__(self, got: evaluater.Value):
+#         super().__init__(f"invalid parameter: `{got.TYPENAME}`")
 
 
 class MalformedList(TypeMismatch):
@@ -78,3 +78,11 @@ class ArityError(EvaluaterError):
     def __init__(self, expected: int, got: int):
         assert expected != got
         super().__init__(f"too {'many' if expected < got else 'few'} operands") 
+
+
+class InvalidSignature(EvaluaterError):
+    def __init__(self, msg=""):
+        suffix = ""
+        if msg:
+            suffix = ": " + msg
+        super().__init__("invalid signature" + suffix)

@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import cast, Callable
-from exception import UnknownIdentifier, MalformedList, NonSymbol, ArityError, NotCallable, RequireNumber, ZeroDivision
+from exception import UnknownIdentifier, MalformedList, NonSymbol, ArityError, NotCallable, RequireNumber, InvalidSignature, ZeroDivision
 from fractions import Fraction
 import math
 
@@ -452,14 +452,20 @@ class Procedure(SelfEvaluating):
             self.param_rest = parameters.name
         else:
             cur = parameters
+            seen_name = set()
             while not isinstance(cur, Nil):
                 if not isinstance(cur.fst, Symbol):
                     raise NonSymbol(cur.fst)
+                if cur.fst.name in seen_name:
+                    raise InvalidSignature("duplicate parameters")
+                seen_name.add(cur.fst.name)
                 self.parameters.append(cur.fst.name)
 
                 if not isinstance(cur.snd, (Nil, Pair)):
                     if not isinstance(cur.snd, Symbol):
                         raise NonSymbol(cur.snd)
+                    if cur.snd.name in seen_name:
+                        raise InvalidSignature("duplicate parameters")
                     self.param_rest = cur.snd.name
                     break
                 cur = cur.snd

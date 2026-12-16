@@ -1,19 +1,19 @@
 from evaluater import special_form, scheme_evaluate, Pair, to_python_list, scheme_evaluate_seq
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
-from exception import BadSpecialForm, MalformedList, NonSymbol, ArityError, WrongOperandType, UnknownIdentifier
+from exception import BadSpecialForm, MalformedList, NonSymbol, ArityError, UnknownIdentifier, InvalidSignature
 from typing import cast
 
 
 def _ensure_list(val: Value, nullable: bool=False) -> Pair | Nil:
     if isinstance(val, Nil):
         if not nullable:
-            raise BadSpecialForm
+            raise BadSpecialForm("not nullable")
         return val
     if isinstance(val, Pair):
         if not val.is_list():
             raise MalformedList(val)
         return val
-    raise BadSpecialForm
+    raise BadSpecialForm("expect a list")
 
 
 def _ensure_args(name, min: int, max: int | None, got):
@@ -76,13 +76,17 @@ class _UninitGuardEnv(Environment):
 def reg_special_forms():
     @special_form("define")
     def _sf_define(env: Environment, expr: Pair | Nil) -> Unspecified:
-        _ensure_args("define", 2, 2, expr)
+        _ensure_args("define", 2, None, expr)
         assert isinstance(expr, Pair) and isinstance(expr.snd, Pair)
         sign = expr.fst
-        if not isinstance(sign, Symbol):
-            raise NonSymbol(sign)
-        val = scheme_evaluate(env, expr.snd.fst)
-        env.bind(sign.name, val)
+        if isinstance(sign, Pair):
+            name = _ensure_symbol(sign.fst).name
+            val = _sf_lambda(env, Pair(sign.snd, expr.snd))
+        else:
+            _ensure_args("define", 2, 2, expr)
+            name = _ensure_symbol(sign).name
+            val = scheme_evaluate(env, expr.snd.fst)
+        env.bind(name, val)
         return Unspecified()
 
     @special_form("lambda")
@@ -90,7 +94,7 @@ def reg_special_forms():
         _ensure_args("lambda", 2, 2, expr)
         assert isinstance(expr, Pair)
         if not isinstance(expr.fst, (Pair, Nil, Symbol)):
-            raise WrongOperandType("lambda", 0, expr.fst)
+            raise InvalidSignature
 
         return LambdaProcedure(expr.fst, cast(Pair, expr.snd), env)
 
@@ -137,7 +141,7 @@ def reg_special_forms():
             if is_else or Boolean.predicate(test_res):
                 execute_exprs = clause[1:]
                 if is_else and not execute_exprs:
-                    raise BadSpecialForm
+                    raise BadSpecialForm("else clause is empty")
                 if not is_else and len(execute_exprs) == 2:
                     if _is_aux_keyword(env, execute_exprs[0], "=>"):
                         return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
@@ -158,11 +162,10 @@ def reg_special_forms():
             if i == len(clauses) - 1 and _is_aux_keyword(env, datum_exprs, "else"):
                 else_exprs = exprs
                 continue
-            datum_exprs_lst = to_python_list(_ensure_list(datum_exprs, True))
-            for datum_expr in datum_exprs_lst:
-                datum = scheme_evaluate(env, datum_expr)
+            datum_list = to_python_list(_ensure_list(datum_exprs, True))
+            for datum in datum_list:
                 if datum in seen_data:
-                    raise BadSpecialForm
+                    raise BadSpecialForm("duplicate datum")
                 seen_data[datum] = exprs
         if key in seen_data:
             execute_exprs = to_python_list(_ensure_list(seen_data[key], False))
@@ -205,7 +208,7 @@ def reg_special_forms():
             binding = _ensure_args("", 2, 2, binding_raw)
             symbol = _ensure_symbol(binding[0])
             if symbol.name in seen_name:
-                raise BadSpecialForm
+                raise BadSpecialForm("duplicate binding")
             seen_name.add(symbol.name)
             new_env.bind(symbol.name, scheme_evaluate(env, binding[1]))
         return scheme_evaluate_seq(new_env, body)
@@ -239,7 +242,7 @@ def reg_special_forms():
         for binding in bindings:
             symbol = _ensure_symbol(binding[0])
             if symbol.name in seen_name:
-                raise BadSpecialForm
+                raise BadSpecialForm("duplicate binding") 
             seen_name.add(symbol.name)
             new_env.bind(symbol.name, _Uninitialized())
         for binding in bindings:
@@ -247,7 +250,7 @@ def reg_special_forms():
             try:
                 evaluated_binding.append((symbol.name, scheme_evaluate(new_env, binding[1])))
             except _EvaluateUninitialized:
-                raise BadSpecialForm
+                raise BadSpecialForm("binding with an uninitialized variable") 
         for n, v in evaluated_binding:
             new_env.bind(n, v)
         return scheme_evaluate_seq(new_env, body)
