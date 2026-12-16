@@ -5,7 +5,7 @@ class SchemeError(Exception):
     pass
 
 
-class ReaderError(Exception):
+class ReaderError(SchemeError):
     pass
 
 
@@ -19,7 +19,7 @@ class InvalidSyntax(ReaderError):
         super().__init__(f"failed to parse: {msg}")
 
 
-class EvaluaterError(Exception):
+class EvaluaterError(SchemeError):
     pass
 
 
