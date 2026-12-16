@@ -201,8 +201,8 @@ def parse_number(token: str) -> Number | None:
 
 def _parse_complex(s: str, radix: int=10, exactness: bool | None=None) -> Number | None:
     # TODO: @
-    # +i, -i, i
-    if s == "+i" or s == "i":
+    # +i, -i
+    if s == "+i":
         return Number(Fraction(0), Fraction(1)) if exactness is None or exactness else Number(float(0), float(1))
     if s == "-i":
         return Number(Fraction(0), Fraction(-1)) if exactness is None or exactness else Number(float(0), float(-1))
@@ -226,7 +226,7 @@ def _parse_complex(s: str, radix: int=10, exactness: bool | None=None) -> Number
         if rest.startswith('+') or rest.startswith('-'):
             imag_sign = 1 if rest.startswith('+') else -1
             if rest in ("+i", "-i"):
-                imag = Fraction(1)
+                imag = Fraction(1) if exactness is None or exactness else float(1)
             else:
                 imag, ii = _scan_real(rest[1:], radix=radix, unsigned=True, exactness=exactness)
                 if ii != 'i':

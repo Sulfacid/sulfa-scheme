@@ -52,6 +52,20 @@ class NonSymbol(TypeMismatch):
         super().__init__(f"non-symbol: {val._render()}")
 
 
+class NumberError(SchemeError):
+    pass
+
+
+class RequireNumber(NumberError):
+    def __init__(self, val: evaluater.Value, type: str="number"):
+        super().__init__(f"not a {type}: {val._render()}")
+
+
+class ZeroDivision(NumberError):
+    def __init__(self):
+        super().__init__("division by zero")
+
+
 class BadSpecialForm(EvaluaterError):
     def __init__(self, msg=""):
         suffix = ""
