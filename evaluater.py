@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import cast, Callable
-from exception import UnknownIdentifier, MalformedList, NonSymbol, ArityError, NotCallable, RequireNumber, InvalidSignature, ZeroDivision
+from exception import UnknownIdentifier, ArityError, NotCallable, NonSymbol, InvalidSignature, ZeroDivision, TypeMismatch
 from fractions import Fraction
 import math
 
@@ -118,16 +118,30 @@ class Number(SelfEvaluating):
         return self.is_real() and self == self.round()
 
     @staticmethod
-    def ensure_real(num: Number) -> Number:
-        if not num.is_real():
-            raise RequireNumber(num, "real")
-        return num
+    def ensure_number(val: Value) -> Number:
+        if not isinstance(val, Number):
+            raise TypeMismatch("number", val)
+        return val
 
     @staticmethod
-    def ensure_integer(num: Number) -> Number:
-        if not num.is_integer():
-            raise RequireNumber(num, "integer")
-        return num
+    def ensure_real(val: Value) -> Number:
+        try:
+            val = Number.ensure_number(val)
+        except TypeMismatch:
+            raise TypeMismatch("real", val)
+        if not val.is_real():
+            raise TypeMismatch("real", val)
+        return val
+
+    @staticmethod
+    def ensure_integer(val: Value) -> Number:
+        try:
+            val = Number.ensure_real(val)
+        except TypeMismatch:
+            raise TypeMismatch("integer", val)
+        if not val.is_integer():
+            raise TypeMismatch("integer", val)
+        return val
 
     @staticmethod
     def to_exact(num: Number) -> Number:
@@ -259,7 +273,7 @@ class Number(SelfEvaluating):
         Number.ensure_real(self)
         Number.ensure_real(tolerance)
         if tolerance < Number.Integer(0):
-            raise RequireNumber(tolerance, "non-negative real")
+            raise TypeMismatch("non-negative real", tolerance)
         res_exact = self.is_exact() and tolerance.is_exact()
         xr = self.real if isinstance(self.real, Fraction) else Fraction(self.real)
         yr = tolerance.real if isinstance(tolerance.real, Fraction) else Fraction(tolerance.real)
@@ -411,8 +425,7 @@ class Pair(Value):
         return res
 
     def _evaluate(self, env):
-        if not self.is_list():
-            raise MalformedList(self)
+        Pair.ensure_list(self, nullable=True)
         if isinstance(self.fst, Symbol):
             form = SPECIALFORM_TABLE.get(self.fst.name)
             if form is not None:
@@ -435,6 +448,28 @@ class Pair(Value):
             visited.add(cur)
             cur = cur.snd
         return True
+
+    @staticmethod
+    def ensure_pair(val: Value) -> Pair:
+        if not isinstance(val, Pair):
+            raise TypeMismatch("pair", val)
+        return val
+
+    @staticmethod
+    def ensure_list(val: Value, *, nullable) -> Pair | Nil:
+        matched = True
+        if not isinstance(val, (Nil, Pair)):
+            matched = False
+        elif isinstance(val, Nil):
+            if not nullable:
+                matched = False
+        else:
+            if not val.is_list():
+                matched = False
+        
+        if not matched:
+            raise TypeMismatch("list" if nullable else "non-empty list", val)
+        return cast(Pair | Nil, val)
 
     @classmethod
     def from_python_list(cls, lst: list[Value], end: Value = Nil(), *, immutable: bool = False):

@@ -25,7 +25,12 @@ class EvaluaterError(SchemeError):
 
 class NotCallable(EvaluaterError):
     def __init__(self, val: evaluater.Value):
-        super().__init__(f"{val.TYPENAME} is not callable: {val._render()}")
+        super().__init__(f"`{val._render()}` is not callable")
+
+
+class NonSymbol(EvaluaterError):
+    def __init__(self, val: evaluater.Value):
+        super().__init__(f"`{val._render()}` is not a symbol")
 
 
 class UnknownIdentifier(EvaluaterError):
@@ -34,31 +39,13 @@ class UnknownIdentifier(EvaluaterError):
 
 
 class TypeMismatch(EvaluaterError):
-    pass
-
-
-class NonPair(TypeMismatch):
-    def __init__(self, val: evaluater.Value):
-        super().__init__(f"non-pair: `{val._render()}`")
-
-
-class MalformedList(TypeMismatch):
-    def __init__(self, val: evaluater.Value):
-        super().__init__(f"malformed list: {val._render()}")
-
-
-class NonSymbol(TypeMismatch):
-    def __init__(self, val: evaluater.Value):
-        super().__init__(f"non-symbol: {val._render()}")
+    def __init__(self, expected: str, got: evaluater.Value):
+        # infix = got.TYPENAME + " " if show_actual_type else ""
+        super().__init__(f"expected {expected}, but got `{got._render()}`")
 
 
 class NumberError(SchemeError):
     pass
-
-
-class RequireNumber(NumberError):
-    def __init__(self, val: evaluater.Value, type: str="number"):
-        super().__init__(f"not a {type}: {val._render()}")
 
 
 class ZeroDivision(NumberError):

@@ -1,23 +1,13 @@
 from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment
 from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure, Value
-from exception import RequireNumber, NonPair, ImmutablePair
+from exception import ImmutablePair
 import sys
 import math
 from itertools import product
 
 
-def _ensure_number(val: Value) -> Number:
-    if not isinstance(val, Number):
-        raise RequireNumber(val)
-    return val
-
-def _ensure_pair(val: Value) -> Pair:
-    if not isinstance(val, Pair):
-        raise NonPair(val)
-    return val
-
 def _ensure_mutable_pair(val: Value) -> Pair:
-    val = _ensure_pair(val)
+    val = Pair.ensure_pair(val)
     if val.immutable:
         raise ImmutablePair(val)
     return val
@@ -80,7 +70,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("exact?", 1, 1)
     def _builtin_is_exact(env, op) -> Boolean:
-        op = _ensure_number(op)
+        op = Number.ensure_number(op)
         return Boolean(op.is_exact())
 
     @builtin_proc("inexact?", 1, 1)
@@ -90,7 +80,7 @@ def load_builtins(bind_to_env: Environment):
     def _make_cmp(method):
         def _cmp(env, *ops) -> Boolean:
             for op in ops:
-                _ensure_number(op)
+                Number.ensure_number(op)
             return Boolean(all([getattr(ops[i], method)(ops[i + 1]) for i in range(len(ops) - 1)]))
         return _cmp
 
@@ -114,17 +104,17 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("even?", 1, 1)
     def _builtin_is_even(env, op) -> Boolean:
-        op = _ensure_number(op)
+        op = Number.ensure_number(op)
         return Boolean(op.is_even())
 
     @builtin_proc("odd?", 1, 1)
     def _builtin_is_odd(env, op) -> Boolean:
-        op = _ensure_number(op)
+        op = Number.ensure_number(op)
         return Boolean(op.is_odd())
 
     @builtin_proc("max", 1, None)
     def _builtin_max(env, *ops) -> Number:
-        ops = [_ensure_number(op) for op in ops]
+        ops = [Number.ensure_number(op) for op in ops]
         res: Number | None = None
         res_exact = True
         for op in ops:
@@ -137,7 +127,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("min", 1, None)
     def _builtin_min(env, *ops) -> Number:
-        ops = [_ensure_number(op) for op in ops]
+        ops = [Number.ensure_number(op) for op in ops]
         res: Number | None = None
         res_exact = True
         for op in ops:
@@ -150,7 +140,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("+", 0, None)
     def _builtin_add(env, *ops) -> Number:
-        ops = [_ensure_number(op) for op in ops]
+        ops = [Number.ensure_number(op) for op in ops]
         res: Number = Number.Integer(0)
         for op in ops:
             res += op
@@ -158,7 +148,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("*", 0, None)
     def _builtin_mul(env, *ops) -> Number:
-        ops = [_ensure_number(op) for op in ops]
+        ops = [Number.ensure_number(op) for op in ops]
         res: Number = Number.Integer(1)
         for op in ops:
             res *= op
@@ -166,7 +156,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("-", 1, None)
     def _builtin_sub(env, *ops) -> Number:
-        ops = [_ensure_number(op) for op in ops]
+        ops = [Number.ensure_number(op) for op in ops]
         fst, rest = ops[0], ops[1:]
         if rest:
             res: Number = fst
@@ -178,7 +168,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("/", 1, None)
     def _builtin_div(env, *ops) -> Number:
-        ops = [_ensure_number(op) for op in ops]
+        ops = [Number.ensure_number(op) for op in ops]
         fst, rest = ops[0], ops[1:]
         if rest:
             res: Number = fst
@@ -190,68 +180,68 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("abs", 1, 1)
     def _builtin_abs(env, op) -> Number:
-        return _ensure_number(op).abs()
+        return Number.ensure_number(op).abs()
 
     @builtin_proc("quotient", 2, 2)
     def _builtin_quotient(env, op1, op2) -> Number:
-        q, _, __ = _ensure_number(op1).qrm(_ensure_number(op2))
+        q, _, __ = Number.ensure_number(op1).qrm(Number.ensure_number(op2))
         return q
 
     @builtin_proc("remainder", 2, 2)
     def _builtin_remainder(env, op1, op2) -> Number:
-        _, r, __ = _ensure_number(op1).qrm(_ensure_number(op2))
+        _, r, __ = Number.ensure_number(op1).qrm(Number.ensure_number(op2))
         return r
 
     @builtin_proc("modulo", 2, 2)
     def _builtin_modulo(env, op1, op2) -> Number:
-        _, __, m = _ensure_number(op1).qrm(_ensure_number(op2))
+        _, __, m = Number.ensure_number(op1).qrm(Number.ensure_number(op2))
         return m
 
     @builtin_proc("gcd", 0, None)
     def _builtin_gcd(env, *ops) -> Number:
-        ops = [_ensure_number(n) for n in ops]
+        ops = [Number.ensure_number(n) for n in ops]
         return Number.gcd(*ops)
 
     @builtin_proc("lcm", 0, None)
     def _builtin_lcm(env, *ops) -> Number:
-        ops = [_ensure_number(n) for n in ops]
+        ops = [Number.ensure_number(n) for n in ops]
         return Number.lcm(*ops)
 
     @builtin_proc("numerator", 1, 1)
     def _builtin_numerator(env, op) -> Number:
-        return _ensure_number(op).numerator()
+        return Number.ensure_number(op).numerator()
 
     @builtin_proc("denominator", 1, 1)
     def _builtin_denominator(env, op) -> Number:
-        return _ensure_number(op).denominator()
+        return Number.ensure_number(op).denominator()
 
     @builtin_proc("floor", 1, 1)
     def _builtin_floor(env, op) -> Number:
-        return _ensure_number(op).floor()
+        return Number.ensure_number(op).floor()
 
     @builtin_proc("ceil", 1, 1)
     def _builtin_ceil(env, op) -> Number:
-        return _ensure_number(op).ceil()
+        return Number.ensure_number(op).ceil()
 
     @builtin_proc("round", 1, 1)
     def _builtin_round(env, op) -> Number:
-        return _ensure_number(op).round()
+        return Number.ensure_number(op).round()
 
     @builtin_proc("truncate", 1, 1)
     def _builtin_truncate(env, op) -> Number:
-        return _ensure_number(op).trunc()
+        return Number.ensure_number(op).trunc()
 
     @builtin_proc("rationalize", 2, 2)
     def _builtin_rationalize(env, op1, op2) -> Number:
-        return _ensure_number(op1).rationalize(_ensure_number(op2))
+        return Number.ensure_number(op1).rationalize(Number.ensure_number(op2))
 
     @builtin_proc("exact->inexact", 1, 1)
     def _builtin_e2i(env, op) -> Number:
-        return Number.to_inexact(_ensure_number(op))
+        return Number.to_inexact(Number.ensure_number(op))
 
     @builtin_proc("inexact->exact", 1, 1)
     def _builtin_i2e(env, op) -> Number:
-        return Number.to_exact(_ensure_number(op))
+        return Number.to_exact(Number.ensure_number(op))
     
     # TODO math
 
@@ -267,10 +257,10 @@ def load_builtins(bind_to_env: Environment):
         return Boolean(isinstance(op, Pair))
 
     def _car(env, op) -> Value:
-        return _ensure_pair(op).fst
+        return Pair.ensure_pair(op).fst
 
     def _cdr(env, op) -> Value:
-        return _ensure_pair(op).snd
+        return Pair.ensure_pair(op).snd
 
     def _make_cxr(letters: str):
         ops = [_car if c == 'a' else _cdr for c in reversed(letters)]
@@ -297,6 +287,8 @@ def load_builtins(bind_to_env: Environment):
         pair = _ensure_mutable_pair(pair)
         pair.snd = obj
         return Unspecified()
+
+    @builtin_proc("")
     
     # ======== END ========
 
