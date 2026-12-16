@@ -2,6 +2,7 @@ from bootstrap import scheme_init
 from reader import scheme_read
 from evaluater import scheme_evaluate, scheme_render
 from exception import SchemeError, UnclosedError
+from pathlib import Path
 
 
 class Shell:
@@ -20,11 +21,19 @@ class Shell:
                 for expr in exprs:
                     print(scheme_render(scheme_evaluate(global_env, expr)))
             except SchemeError as error:
-                print("Error:", error)
+                print("ERROR:", error)
             except KeyboardInterrupt:
                 print("\nKeyboardInterrupt")
 
 
-if __name__ == "__main__":
-    shell = Shell()
-    shell.loop()
+def run_source(filename: str):
+    with open(filename, "r", encoding="utf-8") as file:
+        program = file.read()
+    global_env = scheme_init()
+    try:
+        for expr in scheme_read(program):
+            scheme_evaluate(global_env, expr)
+    except SchemeError as error:
+        print("ERROR:", error)
+    except KeyboardInterrupt:
+        print("\nKeyboardInterrupt")
