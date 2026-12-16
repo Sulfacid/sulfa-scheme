@@ -31,6 +31,38 @@ def _ensure_symbol(val: Value) -> Symbol:
     return val
 
 
+class _EvaluateUninitialized(Exception):
+    pass
+
+
+class _Uninitialized(Value):
+    _instance = None
+    
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __init__(self):
+        if getattr(self, "_initialized", False):
+            return
+        self._initialized = True
+
+    def _render(self) -> str:
+        return ""
+    
+    def _evaluate(self, env) -> Value:
+        raise _EvaluateUninitialized
+
+
+class _UninitGuardEnv(Environment):
+    def lookup(self, name: str):
+        val = super().lookup(name)
+        if isinstance(val, _Uninitialized):
+            raise _EvaluateUninitialized
+        return val
+
+
 def reg_special_forms():
     @special_form("define")
     def _sf_define(env: Environment, expr: Pair | Nil) -> Unspecified:
@@ -151,3 +183,61 @@ def reg_special_forms():
             if Boolean.predicate(res):
                 return res
         return scheme_evaluate(env, operands[-1])
+
+    @special_form("let")
+    def _sf_let(env: Environment, expr: Pair | Nil) -> Value:
+        operands = _ensure_args("let", 2, None, expr)
+        bindings = to_python_list(_ensure_list(operands[0], True))
+        body = operands[1:]
+        new_env = Environment(env)
+        seen_name = set()
+        for binding_raw in bindings:
+            binding = _ensure_args("", 2, 2, binding_raw)
+            symbol = _ensure_symbol(binding[0])
+            if symbol.name in seen_name:
+                raise BadSpecialForm
+            seen_name.add(symbol.name)
+            new_env.bind(symbol.name, scheme_evaluate(env, binding[1]))
+        return scheme_evaluate_seq(new_env, body)
+
+    @special_form("let*")
+    def _sf_letS(env: Environment, expr: Pair | Nil) -> Value:
+        operands = _ensure_args("let*", 2, None, expr)
+        bindings = to_python_list(_ensure_list(operands[0], True))
+        body = operands[1:]
+        cur_env = env
+        if not bindings:
+            cur_env = Environment(env)
+        else:
+            for binding_raw in bindings:
+                binding = _ensure_args("", 2, 2, binding_raw)
+                symbol = _ensure_symbol(binding[0])
+                cur_env = Environment(cur_env)
+                cur_env.bind(symbol.name, scheme_evaluate(cur_env, binding[1]))
+        return scheme_evaluate_seq(cur_env, body)
+
+    @special_form("letrec")
+    def _sf_letrec(env: Environment, expr: Pair | Nil) -> Value:
+        operands = _ensure_args("letrec", 2, None, expr)
+
+        body = operands[1:]
+        new_env = _UninitGuardEnv(env)
+        seen_name = set()
+        evaluated_binding: list[tuple[str, Value]] = []
+        bindings = [_ensure_args("", 2, 2, b) for b in to_python_list(_ensure_list(operands[0], True))]
+
+        for binding in bindings:
+            symbol = _ensure_symbol(binding[0])
+            if symbol.name in seen_name:
+                raise BadSpecialForm
+            seen_name.add(symbol.name)
+            new_env.bind(symbol.name, _Uninitialized())
+        for binding in bindings:
+            symbol = _ensure_symbol(binding[0])
+            try:
+                evaluated_binding.append((symbol.name, scheme_evaluate(new_env, binding[1])))
+            except _EvaluateUninitialized:
+                raise BadSpecialForm
+        for n, v in evaluated_binding:
+            new_env.bind(n, v)
+        return scheme_evaluate_seq(new_env, body)
