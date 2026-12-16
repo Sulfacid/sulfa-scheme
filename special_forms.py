@@ -1,4 +1,4 @@
-from evaluater import special_form, scheme_evaluate, Pair, to_python_list
+from evaluater import special_form, scheme_evaluate, Pair, to_python_list, scheme_evaluate_seq
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
 from exception import BadSpecialForm, MalformedList, NonSymbol, ArityError, WrongOperandType
 from typing import cast
@@ -99,7 +99,7 @@ def reg_special_forms():
                 if not is_else and len(execute_exprs) == 2:
                     if isinstance(execute_exprs[0], Symbol) and execute_exprs[0].name == "=>":
                         return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
-                return [test_res, *[scheme_evaluate(env, expr) for expr in execute_exprs]][-1]
+                return scheme_evaluate_seq(env, execute_exprs, test_res)
         return Unspecified()
 
     @special_form("case")
@@ -124,10 +124,10 @@ def reg_special_forms():
                 seen_data[datum] = exprs
         if key in seen_data:
             execute_exprs = to_python_list(_ensure_list(seen_data[key], False))
-            return [scheme_evaluate(env, expr) for expr in execute_exprs][-1]
+            return scheme_evaluate_seq(env, execute_exprs)
         elif else_exprs is not None:
             execute_exprs = to_python_list(_ensure_list(else_exprs, False))
-            return [scheme_evaluate(env, expr) for expr in execute_exprs][-1]
+            return scheme_evaluate_seq(env, execute_exprs)
         return Unspecified()
 
     @special_form("and")

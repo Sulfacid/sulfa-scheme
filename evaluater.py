@@ -285,11 +285,7 @@ class Procedure(SelfEvaluating):
         if self.param_rest is not None:
             new_env.bind(self.param_rest, Pair.from_python_list(arguments[len(self.parameters):]))
         
-        cur = self.body
-        while cur.snd is not Nil():
-            scheme_evaluate(new_env, cur.fst)
-            cur = cast(Pair, cur.snd)
-        return scheme_evaluate(new_env, cur.fst)
+        return scheme_evaluate_seq(new_env, to_python_list(self.body))
 
 
 class LambdaProcedure(Procedure):
@@ -360,3 +356,9 @@ def scheme_apply(env: Environment, procedure: Procedure, arguments: list[Value])
 
 def scheme_render(val: Value) -> str:
     return val._render()
+
+
+def scheme_evaluate_seq(env: Environment, lst: list[Value], empty_val: Value=Unspecified()) -> Value:
+    if not lst:
+        return empty_val
+    return [scheme_evaluate(env, e) for e in lst][-1]
