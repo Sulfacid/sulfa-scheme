@@ -1,9 +1,10 @@
-from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment
+from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment, is_list, make_list, ensure_list
 from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure, Value
 from exception import ImmutablePair
 import sys
 import math
 from itertools import product
+from typing import cast
 
 
 def _ensure_mutable_pair(val: Value) -> Pair:

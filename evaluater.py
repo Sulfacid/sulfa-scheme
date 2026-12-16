@@ -425,7 +425,7 @@ class Pair(Value):
         return res
 
     def _evaluate(self, env):
-        Pair.ensure_list(self, nullable=True)
+        ensure_list(self, nullable=True)
         if isinstance(self.fst, Symbol):
             form = SPECIALFORM_TABLE.get(self.fst.name)
             if form is not None:
@@ -437,50 +437,55 @@ class Pair(Value):
         args = [scheme_evaluate(env, e) for e in to_python_list(self.snd)]
         return scheme_apply(env, operator, args)
 
-    def is_list(self):
-        cur = self
-        visited = set()
-        while not isinstance(cur, Nil):
-            if not isinstance(cur, Pair):
-                return False
-            if cur in visited:
-                return False
-            visited.add(cur)
-            cur = cur.snd
-        return True
-
     @staticmethod
     def ensure_pair(val: Value) -> Pair:
         if not isinstance(val, Pair):
             raise TypeMismatch("pair", val)
         return val
 
-    @staticmethod
-    def ensure_list(val: Value, *, nullable) -> Pair | Nil:
-        matched = True
-        if not isinstance(val, (Nil, Pair)):
-            matched = False
-        elif isinstance(val, Nil):
-            if not nullable:
-                matched = False
-        else:
-            if not val.is_list():
-                matched = False
-        
-        if not matched:
-            raise TypeMismatch("list" if nullable else "non-empty list", val)
-        return cast(Pair | Nil, val)
 
-    @classmethod
-    def from_python_list(cls, lst: list[Value], end: Value = Nil(), *, immutable: bool = False):
-        acc = end
-        for v in reversed(lst):
-            acc = cls(v, acc, immutable=immutable)
-        return acc
+def make_list(lst: list[Value], *, immutable: bool = False) -> Pair | Nil:
+    acc = Nil()
+    for v in reversed(lst):
+        acc = Pair(v, acc, immutable=immutable)
+    return acc
+
+def make_list_except_end(lst: list[Value], *, end: Value = Nil(), immutable: bool = False) -> Pair | Value:
+    acc = end
+    for v in reversed(lst):
+        acc = Pair(v, acc, immutable=immutable)
+    return acc
+
+
+def is_list(val: Value) -> bool:
+    if not isinstance(val, (Nil, Pair)):
+        return False
+    cur = val
+    visited = set()
+    while not isinstance(cur, Nil):
+        if not isinstance(cur, Pair):
+            return False
+        if cur in visited:
+            return False
+        visited.add(cur)
+        cur = cur.snd
+    return True
+
+
+def ensure_list(val: Value, *, nullable) -> Pair | Nil:
+    matched = True
+    if not is_list(val):
+        matched = False
+    elif isinstance(val, Nil) and not nullable:
+        matched = False
+    
+    if not matched:
+        raise TypeMismatch("list" if nullable else "non-empty list", val)
+    return cast(Pair | Nil, val)
 
 
 def to_python_list(scheme_list: Pair | Nil) -> list[Value]:
-    assert isinstance(scheme_list, Nil) or scheme_list.is_list()
+    assert isinstance(scheme_list, Nil) or is_list(scheme_list)
     cur = scheme_list
     res = []
     while not isinstance(cur, Nil):
@@ -540,7 +545,7 @@ class Procedure(SelfEvaluating):
             new_env.bind(p, a)
 
         if self.param_rest is not None:
-            new_env.bind(self.param_rest, Pair.from_python_list(arguments[len(self.parameters):]))
+            new_env.bind(self.param_rest, make_list(arguments[len(self.parameters):]))
         
         return scheme_evaluate_seq(new_env, to_python_list(self.body))
 

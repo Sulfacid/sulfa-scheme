@@ -1,11 +1,11 @@
-from evaluater import special_form, scheme_evaluate, Pair, to_python_list, scheme_evaluate_seq
+from evaluater import special_form, scheme_evaluate, Pair, to_python_list, ensure_list, scheme_evaluate_seq
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
 from exception import BadSpecialForm, NonSymbol, ArityError, UnknownIdentifier, InvalidSignature
 from typing import cast
 
 
 def _ensure_args(name, min: int, max: int | None, got):
-    lst = to_python_list(Pair.ensure_list(got, nullable=True))
+    lst = to_python_list(ensure_list(got, nullable=True))
     if len(lst) < min:
         raise ArityError(min, len(lst))
     if max is not None and len(lst) > max:
@@ -118,7 +118,7 @@ def reg_special_forms():
         operands = _ensure_args("cond", 1, None, expr)
         place = 0
         for place, clause in enumerate(operands):
-            clause = to_python_list(Pair.ensure_list(clause, nullable=False))
+            clause = to_python_list(ensure_list(clause, nullable=False))
             test_expr = clause[0]
             is_else = False
             if place == len(operands) - 1 and _is_aux_keyword(env, clause[0], "else"):
@@ -145,21 +145,21 @@ def reg_special_forms():
         seen_data = {}
         else_exprs = None
         for i, clause in enumerate(clauses):
-            clause = cast(Pair, Pair.ensure_list(clause, nullable=False))
+            clause = cast(Pair, ensure_list(clause, nullable=False))
             datum_exprs, exprs = clause.fst, clause.snd
             if i == len(clauses) - 1 and _is_aux_keyword(env, datum_exprs, "else"):
                 else_exprs = exprs
                 continue
-            datum_list = to_python_list(Pair.ensure_list(datum_exprs, nullable=True))
+            datum_list = to_python_list(ensure_list(datum_exprs, nullable=True))
             for datum in datum_list:
                 if datum in seen_data:
                     raise BadSpecialForm("duplicate datum")
                 seen_data[datum] = exprs
         if key in seen_data:
-            execute_exprs = to_python_list(Pair.ensure_list(seen_data[key], nullable=False))
+            execute_exprs = to_python_list(ensure_list(seen_data[key], nullable=False))
             return scheme_evaluate_seq(env, execute_exprs)
         elif else_exprs is not None:
-            execute_exprs = to_python_list(Pair.ensure_list(else_exprs, nullable=False))
+            execute_exprs = to_python_list(ensure_list(else_exprs, nullable=False))
             return scheme_evaluate_seq(env, execute_exprs)
         return Unspecified()
 
@@ -188,7 +188,7 @@ def reg_special_forms():
     @special_form("let")
     def _sf_let(env: Environment, expr: Pair | Nil) -> Value:
         operands = _ensure_args("let", 2, None, expr)
-        bindings = to_python_list(Pair.ensure_list(operands[0], nullable=True))
+        bindings = to_python_list(ensure_list(operands[0], nullable=True))
         body = operands[1:]
         new_env = Environment(env)
         seen_name = set()
@@ -204,7 +204,7 @@ def reg_special_forms():
     @special_form("let*")
     def _sf_letS(env: Environment, expr: Pair | Nil) -> Value:
         operands = _ensure_args("let*", 2, None, expr)
-        bindings = to_python_list(Pair.ensure_list(operands[0], nullable=True))
+        bindings = to_python_list(ensure_list(operands[0], nullable=True))
         body = operands[1:]
         cur_env = env
         if not bindings:
@@ -225,7 +225,7 @@ def reg_special_forms():
         new_env = _UninitGuardEnv(env)
         seen_name = set()
         evaluated_binding: list[tuple[str, Value]] = []
-        bindings = [_ensure_args("", 2, 2, b) for b in to_python_list(Pair.ensure_list(operands[0], nullable=True))]
+        bindings = [_ensure_args("", 2, 2, b) for b in to_python_list(ensure_list(operands[0], nullable=True))]
 
         for binding in bindings:
             symbol = _ensure_symbol(binding[0])

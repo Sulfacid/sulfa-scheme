@@ -1,4 +1,4 @@
-from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String, Character
+from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String, Character, make_list_except_end
 from exception import InvalidSyntax, UnclosedError
 from typing import Sequence, TypeVar, Generic
 from fractions import Fraction
@@ -327,7 +327,7 @@ def _parse_pair(parser: Buffer):
         else:
             lst.append(parse_expr(parser))
 
-    return Pair.from_python_list(lst, end, immutable=True)
+    return make_list_except_end(lst, end=end, immutable=True)
 
 
 @parse_rule("'")
