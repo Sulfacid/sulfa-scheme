@@ -1,5 +1,5 @@
 from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String, Character
-from exception import *
+from exception import InvalidSyntax, UnclosedError
 from typing import Sequence, TypeVar, Generic
 from fractions import Fraction
 import re
@@ -312,7 +312,7 @@ def _parse_pair(parser: Buffer):
             break
         if parser.peek() == ".":
             if dot or not lst:
-                raise ParseError("unexpected token `.`")
+                raise InvalidSyntax("unexpected token `.`")
             else:
                 parser.next()
                 dot = True
@@ -323,7 +323,7 @@ def _parse_pair(parser: Buffer):
                 snd = parse_expr(parser)
                 end = Pair(fst, snd)
             else:
-                raise ParseError("expected one element after .")
+                raise InvalidSyntax("expected one element after .")
         else:
             lst.append(parse_expr(parser))
 
@@ -347,7 +347,7 @@ def _parse_quasiquote(parser: Buffer):
 
 def parse_expr(parser: Buffer) -> Value:
     if parser.eof():
-        raise ParseError("eof")
+        raise InvalidSyntax("eof")
     token = parser.next()
     if token in TOKEN_RULES:
         return TOKEN_RULES[token](parser)
@@ -359,7 +359,7 @@ def parse_expr(parser: Buffer) -> Value:
     n = parse_number(token)
     if n is not None:
         return n
-    raise ParseError("ohno")
+    raise InvalidSyntax("ohno")
 
 
 # ====== API ======

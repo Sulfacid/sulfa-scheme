@@ -5,49 +5,62 @@ class SchemeError(Exception):
     pass
 
 
-class NotCallable(SchemeError):
-    def __init__(self, val: evaluater.Value):
-        super().__init__(f"{val.TYPENAME} is not callable: {val._render()}")
+class ReaderError(Exception):
+    pass
 
 
-class UnknownIdentifier(SchemeError):
-    def __init__(self, name: str):
-        super().__init__(f"unknown identifier: {name}")
-
-
-class MalformedList(SchemeError):
-    def __init__(self, val: evaluater.Value):
-        super().__init__(f"malformed list: {val._render()}")
-
-
-class NonSymbol(SchemeError):
-    def __init__(self, val: evaluater.Value):
-        super().__init__(f"non-symbol: {val._render()}")
-
-
-class UnclosedError(SchemeError):
+class UnclosedError(ReaderError):
     def __init__(self):
         super().__init__(f"unclosed")
 
 
-class ParseError(SchemeError):
+class InvalidSyntax(ReaderError):
     def __init__(self, msg):
         super().__init__(f"failed to parse: {msg}")
 
 
-class WrongOperandsNumber(SchemeError):
-    def __init__(self, operator_name, expected: int, got: int):
-        assert expected != got
-        suffix = ""
-        if operator_name:
-            suffix = f" for `{operator_name}`"
-        super().__init__(f"too {'many' if expected < got else 'few'} operands{suffix}")
-
-
-class WrongType(SchemeError):
+class EvaluaterError(Exception):
     pass
 
 
-class WrongOperandType(WrongType):
+class NotCallable(EvaluaterError):
+    def __init__(self, val: evaluater.Value):
+        super().__init__(f"{val.TYPENAME} is not callable: {val._render()}")
+
+
+class UnknownIdentifier(EvaluaterError):
+    def __init__(self, name: str):
+        super().__init__(f"unknown identifier: {name}")
+
+
+class TypeMismatch(EvaluaterError):
+    pass
+
+
+class WrongOperandType(TypeMismatch):
     def __init__(self, operator_name, place: int, got: evaluater.Value):
         super().__init__(f"Operand `{place} for `{operator_name}` has wrong type: `{got.TYPENAME}`")
+
+
+class MalformedList(TypeMismatch):
+    def __init__(self, val: evaluater.Value):
+        super().__init__(f"malformed list: {val._render()}")
+
+
+class NonSymbol(TypeMismatch):
+    def __init__(self, val: evaluater.Value):
+        super().__init__(f"non-symbol: {val._render()}")
+
+
+class BadSpecialForm(EvaluaterError):
+    def __init__(self, msg=""):
+        suffix = ""
+        if msg:
+            suffix = ": " + msg
+        super().__init__("bad special form" + msg)
+
+
+class ArityError(EvaluaterError):
+    def __init__(self, expected: int, got: int):
+        assert expected != got
+        super().__init__(f"too {'many' if expected < got else 'few'} operands") 

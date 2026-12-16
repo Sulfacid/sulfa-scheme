@@ -1,27 +1,27 @@
 from evaluater import special_form, scheme_evaluate, Pair, to_python_list
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
-from exception import *
+from exception import BadSpecialForm, MalformedList, NonSymbol, ArityError, WrongOperandType
 from typing import cast
 
 
 def _ensure_list(val: Value, nullable: bool=False) -> Pair | Nil:
     if isinstance(val, Nil):
         if not nullable:
-            raise WrongType(f"wrong type: {val.TYPENAME}")
+            raise BadSpecialForm
         return val
     if isinstance(val, Pair):
         if not val.is_list():
             raise MalformedList(val)
         return val
-    raise WrongType(f"wrong type: {val.TYPENAME}")
+    raise BadSpecialForm
 
 
 def _ensure_args(name, min: int, max: int | None, got):
     lst = to_python_list(got)
     if len(lst) < min:
-        raise WrongOperandsNumber(name, min, len(lst))
+        raise ArityError(min, len(lst))
     if max is not None and len(lst) > max:
-        raise WrongOperandsNumber(name, max, len(lst))
+        raise ArityError(max, len(lst))
     return lst
 
 
@@ -95,7 +95,7 @@ def reg_special_forms():
             if is_else or Boolean.predicate(test_res):
                 execute_exprs = clause[1:]
                 if is_else and not execute_exprs:
-                    raise SchemeError   # TODO
+                    raise BadSpecialForm
                 if not is_else and len(execute_exprs) == 2:
                     if isinstance(execute_exprs[0], Symbol) and execute_exprs[0].name == "=>":
                         return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
@@ -120,7 +120,7 @@ def reg_special_forms():
             for datum_expr in datum_exprs_lst:
                 datum = scheme_evaluate(env, datum_expr)
                 if datum in seen_data:
-                    raise SchemeError   # TODO
+                    raise BadSpecialForm
                 seen_data[datum] = exprs
         if key in seen_data:
             execute_exprs = to_python_list(_ensure_list(seen_data[key], False))

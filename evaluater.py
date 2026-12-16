@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import cast, Callable
-from exception import *
+from exception import UnknownIdentifier, MalformedList, NonSymbol, ArityError, NotCallable
 from fractions import Fraction
 
 
@@ -182,6 +182,9 @@ class Unspecified(SelfEvaluating):
     def _render(self):
         return ""
 
+    def __bool__(self):
+        return False
+
 
 class Pair(Value):
     TYPENAME = "pair"
@@ -274,7 +277,7 @@ class Procedure(SelfEvaluating):
         new_env = Environment(self.parent_env)
         if len(self.parameters) > len(arguments) or \
             self.param_rest is None and len(self.parameters) < len(arguments):
-            raise WrongOperandsNumber('', len(self.parameters), len(arguments))
+            raise ArityError(len(self.parameters), len(arguments))
         
         for p, a in zip(self.parameters, arguments[:len(self.parameters)]):
             new_env.bind(p, a)
@@ -316,8 +319,10 @@ class BuiltinProcedure(Procedure):
         self.max_args: int | None = max_args
 
     def _apply(self, env, arguments: list[Value]) -> Value:
-        if len(arguments) < self.min_args or (self.max_args is not None and len(arguments) > self.max_args):
-            raise SchemeError    # TODO
+        if len(arguments) < self.min_args:
+            raise ArityError(self.min_args, len(arguments))
+        if self.max_args is not None and len(arguments) > self.max_args:
+            raise ArityError(self.max_args, len(arguments))
         return self.fn(env, *arguments)
 
     def _render(self) -> str:
