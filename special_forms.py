@@ -63,9 +63,9 @@ def reg_special_forms():
         _ensure_args("set!", 2, 2, expr)
         assert isinstance(expr, Pair) and isinstance(expr.snd, Pair)
         var = _ensure_symbol(expr.fst)
-        env.lookup(var.name)
+        bind_env = Environment.where(env, var.name)
         val = scheme_evaluate(env, expr.snd.fst)
-        env.bind(var.name, val)
+        bind_env.bind(var.name, val)
         return Unspecified()
 
     @special_form("if")
