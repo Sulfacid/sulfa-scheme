@@ -1,9 +1,9 @@
-from evaluater import builtin_proc, bind_builtin, find_builtin, scheme_apply
+from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment
 from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure
 import sys
 
 
-def load_builtins():
+def load_builtins(bind_to_env: Environment):
     bind_builtin("nil", Nil())
 
     @builtin_proc("exit", 0, 0)
@@ -38,3 +38,6 @@ def load_builtins():
     @builtin_proc("=", 2, 2)
     def _builtin_number_equal(env, op1, op2) -> Boolean:
         pass
+
+    for k, v in BUILTIN_TABLE.items():
+        bind_to_env.bind(k, v)

@@ -16,13 +16,23 @@ class Environment:
             return self.table[name]
         elif self.parent is not None:
             return self.parent.lookup(name)
-        elif has_builtin(name):
-            return find_builtin(name)
         else:
             raise UnknownIdentifier(name)
 
     def bind(self, name: str, value: Value):
         self.table[name] = value
+
+    def has(self, name: str):
+        return name in self.table
+
+    @staticmethod
+    def where(env: Environment, name: str):
+        if env.has(name):
+            return env
+        elif env.parent is not None:
+            return Environment.where(env.parent, name)
+        else:
+            raise UnknownIdentifier(name)
 
 
 # ====== Value ======
@@ -325,7 +335,7 @@ class BuiltinProcedure(Procedure):
         return f"#[{self.name}]"
 
 
-BUILTIN_TABLE = {}
+BUILTIN_TABLE: dict[str, Value] = {}
 
 def bind_builtin(name, val: Value):
     BUILTIN_TABLE[name] = val
@@ -336,12 +346,12 @@ def builtin_proc(name, min_args, max_args):
         return fn
     return reg
 
-def find_builtin(name) -> Value | None:
-    """check if exists before call"""
-    return BUILTIN_TABLE[name]
+# def find_builtin(name) -> Value | None:
+#     """check if exists before call"""
+#     return BUILTIN_TABLE[name]
 
-def has_builtin(name) -> bool:
-    return name in BUILTIN_TABLE
+# def has_builtin(name) -> bool:
+#     return name in BUILTIN_TABLE
 
 
 # ====== API ======
