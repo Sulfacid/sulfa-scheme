@@ -37,9 +37,9 @@ class TypeMismatch(EvaluaterError):
     pass
 
 
-# class InvalidParameter(TypeMismatch):
-#     def __init__(self, got: evaluater.Value):
-#         super().__init__(f"invalid parameter: `{got.TYPENAME}`")
+class NonPair(TypeMismatch):
+    def __init__(self, val: evaluater.Value):
+        super().__init__(f"non-pair: `{val._render()}`")
 
 
 class MalformedList(TypeMismatch):
@@ -86,3 +86,8 @@ class InvalidSignature(EvaluaterError):
         if msg:
             suffix = ": " + msg
         super().__init__("invalid signature" + suffix)
+
+
+class ImmutablePair(EvaluaterError):
+    def __init__(self, pair):
+        super().__init__("this pair is immutable")

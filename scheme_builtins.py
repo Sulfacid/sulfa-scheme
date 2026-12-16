@@ -1,13 +1,25 @@
 from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment
 from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure, Value
-from exception import RequireNumber
+from exception import RequireNumber, NonPair, ImmutablePair
 import sys
 import math
+from itertools import product
 
 
 def _ensure_number(val: Value) -> Number:
     if not isinstance(val, Number):
         raise RequireNumber(val)
+    return val
+
+def _ensure_pair(val: Value) -> Pair:
+    if not isinstance(val, Pair):
+        raise NonPair(val)
+    return val
+
+def _ensure_mutable_pair(val: Value) -> Pair:
+    val = _ensure_pair(val)
+    if val.immutable:
+        raise ImmutablePair(val)
     return val
 
 
@@ -20,7 +32,7 @@ def load_builtins(bind_to_env: Environment):
         return Unspecified()
 
     @builtin_proc("eqv?", 2, 2)
-    def _builtin_eqvq(env, op1, op2) -> Boolean | Unspecified:
+    def _builtin_eqv(env, op1, op2) -> Boolean | Unspecified:
         ii = isinstance
         if type(op1) != type(op2):
             return Boolean(False)
@@ -242,6 +254,49 @@ def load_builtins(bind_to_env: Environment):
         return Number.to_exact(_ensure_number(op))
     
     # TODO math
+
+    # ======== Pair / List =======
+
+
+    @builtin_proc("cons", 2, 2)
+    def _builtin_cons(env, op1, op2) -> Pair:
+        return Pair(op1, op2)
+
+    @builtin_proc("pair?", 1, 1)
+    def _builtin_is_pair(env, op) -> Boolean:
+        return Boolean(isinstance(op, Pair))
+
+    def _car(env, op) -> Value:
+        return _ensure_pair(op).fst
+
+    def _cdr(env, op) -> Value:
+        return _ensure_pair(op).snd
+
+    def _make_cxr(letters: str):
+        ops = [_car if c == 'a' else _cdr for c in reversed(letters)]
+        def _cxr(env, val):
+            res = val
+            for op in ops:
+                res = op(env, res)
+            return res
+        return _cxr
+
+    for n in (1, 2, 3, 4):
+        for letters in product("ad", repeat=n):
+            letters = "".join(letters)
+            builtin_proc(f"c{letters}r", 1, 1)(_make_cxr(letters))
+
+    @builtin_proc("set-car!", 2, 2)
+    def _builtin_set_car(env, pair, obj) -> Unspecified:
+        pair = _ensure_mutable_pair(pair)
+        pair.fst = obj
+        return Unspecified()
+
+    @builtin_proc("set-cdr!", 2, 2)
+    def _builtin_set_cdr(env, pair, obj) -> Unspecified:
+        pair = _ensure_mutable_pair(pair)
+        pair.snd = obj
+        return Unspecified()
     
     # ======== END ========
 

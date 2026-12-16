@@ -321,28 +321,28 @@ def _parse_pair(parser: Buffer):
             if snd is None:
                 assert fst is not None
                 snd = parse_expr(parser)
-                end = Pair(fst, snd)
+                end = Pair(fst, snd, immutable=True)
             else:
                 raise InvalidSyntax("expected one element after .")
         else:
             lst.append(parse_expr(parser))
 
-    return Pair.from_python_list(lst, end)
+    return Pair.from_python_list(lst, end, immutable=True)
 
 
 @parse_rule("'")
 def _parse_quote(parser: Buffer):
-    return Pair(Symbol("quote"), Pair(parse_expr(parser), Nil()))
+    return Pair(Symbol("quote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
 @parse_rule(",")
 def _parse_unquote(parser: Buffer):
-    return Pair(Symbol("unquote"), Pair(parse_expr(parser), Nil()))
+    return Pair(Symbol("unquote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
 @parse_rule("`")
 def _parse_quasiquote(parser: Buffer):
-    return Pair(Symbol("quasiquote"), Pair(parse_expr(parser), Nil()))
+    return Pair(Symbol("quasiquote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
 def parse_expr(parser: Buffer) -> Value:

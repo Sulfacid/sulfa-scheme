@@ -373,7 +373,7 @@ class Unspecified(SelfEvaluating):
         self._initialized = True
 
     def _render(self):
-        return ""
+        return "#<unspecified>"
 
     def __bool__(self):
         return False
@@ -381,15 +381,34 @@ class Unspecified(SelfEvaluating):
 
 class Pair(Value):
     TYPENAME = "pair"
-    def __init__(self, fst: Value, snd: Value):
+    def __init__(self, fst: Value, snd: Value, *, immutable: bool = False):
         self.fst = fst
         self.snd = snd
+        self.immutable = immutable
 
     def _render(self):
-        if isinstance(self.snd, (Nil, Pair)):
-            inner = f"{self.fst._render()} {self.snd._render()[1:-1]}".rstrip()
-            return f"({inner})"
-        return f"({self.fst._render()} . {self.snd._render()})"
+        return self._render_with(set())
+
+    def _render_with(self, visited: set):
+        if self in visited:
+            return "#<cycle>"
+        visited.add(self)
+        if isinstance(self.fst, Pair):
+            fst_render = self.fst._render_with(visited)
+        else:
+            fst_render = self.fst._render()
+        
+        if isinstance(self.snd, Nil):
+            res = f"({fst_render})"
+        elif isinstance(self.snd, Pair):
+            if self.snd in visited:
+                res = f"({fst_render} . #<cycle>)"
+            else:
+                res = f"({fst_render} {self.snd._render_with(visited)[1:-1]})"
+        else:
+            res = f"({fst_render} . {self.snd._render()})"
+        visited.remove(self)
+        return res
 
     def _evaluate(self, env):
         if not self.is_list():
@@ -407,17 +426,21 @@ class Pair(Value):
 
     def is_list(self):
         cur = self
+        visited = set()
         while not isinstance(cur, Nil):
             if not isinstance(cur, Pair):
                 return False
+            if cur in visited:
+                return False
+            visited.add(cur)
             cur = cur.snd
         return True
 
     @classmethod
-    def from_python_list(cls, lst: list[Value], end: Value = Nil()):
+    def from_python_list(cls, lst: list[Value], end: Value = Nil(), *, immutable: bool = False):
         acc = end
         for v in reversed(lst):
-            acc = cls(v, acc)
+            acc = cls(v, acc, immutable=immutable)
         return acc
 
 

@@ -7,17 +7,17 @@ from typing import cast
 def _ensure_list(val: Value, nullable: bool=False) -> Pair | Nil:
     if isinstance(val, Nil):
         if not nullable:
-            raise BadSpecialForm("not nullable")
+            raise BadSpecialForm("expect a non-empty list")
         return val
     if isinstance(val, Pair):
         if not val.is_list():
             raise MalformedList(val)
         return val
-    raise BadSpecialForm("expect a list")
+    raise BadSpecialForm("expect a list" if nullable else "expect a non-empty list")
 
 
 def _ensure_args(name, min: int, max: int | None, got):
-    lst = to_python_list(got)
+    lst = to_python_list(_ensure_list(got, True))
     if len(lst) < min:
         raise ArityError(min, len(lst))
     if max is not None and len(lst) > max:
