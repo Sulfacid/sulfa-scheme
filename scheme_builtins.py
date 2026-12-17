@@ -1,4 +1,4 @@
-from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment, is_list, make_list, ensure_list
+from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment, is_list, make_list, ensure_list, list_to_string, list_to_vector
 from evaluater import eqv
 from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure, Value
 from exception import TypeMismatch
@@ -212,11 +212,11 @@ def load_builtins(bind_to_env: Environment):
         return Number.ensure_number(op1).rationalize(Number.ensure_number(op2))
 
     @builtin_proc("exact->inexact", 1, 1)
-    def _builtin_e2i(env, op) -> Number:
+    def _builtin_exact2inexact(env, op) -> Number:
         return Number.to_inexact(Number.ensure_number(op))
 
     @builtin_proc("inexact->exact", 1, 1)
-    def _builtin_i2e(env, op) -> Number:
+    def _builtin_inexact2exact(env, op) -> Number:
         return Number.to_exact(Number.ensure_number(op))
     
     # TODO math
@@ -521,29 +521,11 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("string->list", 1, 1)
     def _builtin_string2list(env, op) -> Pair | Nil:
-        s = String.ensure_string(op)
-        res = Nil()
-        res_cur: Pair | None = None
-        for k in range(len(s)):
-            c = s.ref(k)
-            if isinstance(res, Nil):
-                res = Pair(c, Nil())
-                res_cur = res
-            else:
-                assert res_cur is not None
-                res_cur.snd = Pair(c, Nil())
-                res_cur = res_cur.snd
-        return res
+        return String.ensure_string(op).to_list()
 
     @builtin_proc("list->string", 1, 1)
     def _builtin_list2string(env, op) -> String:
-        lst = ensure_list(op, nullable=True)
-        chars: list[str] = []
-        while not isinstance(lst, Nil):
-            lst = cast(Pair, lst)
-            chars.append(Character.ensure_char(lst.fst).val)
-            lst = lst.snd
-        return String.make_string_from_chars(chars)
+        return list_to_string(ensure_list(op, nullable=True))
 
     def _make_string_cmp(method):
         def _cmp(env, *ops) -> Boolean:
@@ -562,7 +544,62 @@ def load_builtins(bind_to_env: Environment):
     for symbol, (fn1, fn2) in _string_cmps.items():
         builtin_proc(f"string{symbol}?", 2, None)(fn1)
         builtin_proc(f"string-ci{symbol}?", 2, None)(fn2)
-    
+
+
+    # ======== Vector ========
+
+
+    @builtin_proc("vector?", 1, 1)
+    def _builtin_is_vector(env, op) -> Boolean:
+        return Boolean(isinstance(op, Vector))
+
+    @builtin_proc("make-vector", 1, 2)
+    def _builtin_make_vector(env, op1, op2=None) -> Vector:
+        try:
+            k = int(Number.ensure_integer(op1).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op1)
+        if k < 0:
+            raise TypeMismatch("non-negative integer", op1)
+        return Vector.make_vector(k, None if op2 is None else op2)
+
+    @builtin_proc("vector", 0, None)
+    def _builtin_vector(env, *ops) -> Vector:
+        return Vector(list(ops))
+
+    @builtin_proc("vector-length", 1, 1)
+    def _builtin_vector_length(env, op) -> Number:
+        return Number.Integer(len(Vector.ensure_vector(op)))
+
+    @builtin_proc("vector-ref", 2, 2)
+    def _builtin_vector_ref(env, op1, op2) -> Value:
+        try:
+            k = int(Number.ensure_integer(op2).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op2)
+        if k < 0:
+            raise TypeMismatch("non-negative integer", op2)
+        return Vector.ensure_vector(op1).ref(k)
+
+    @builtin_proc("vector-set!", 3, 3)
+    def _builtin_vector_set(env, op1, op2, op3) -> Unspecified:
+        try:
+            k = int(Number.ensure_integer(op2).real)
+        except TypeMismatch:
+            raise TypeMismatch("non-negative integer", op2)
+        if k < 0:
+            raise TypeMismatch("non-negative integer", op2)
+        Vector.ensure_vector(op1).set(k, op3)
+        return Unspecified()
+
+    @builtin_proc("vector->list", 1, 1)
+    def _builtin_vector2list(env, op) -> Pair | Nil:
+        return Vector.ensure_vector(op).to_list()
+
+    @builtin_proc("list->vector", 1, 1)
+    def _builtin_list2vector(env, op) -> Vector:
+        return list_to_vector(ensure_list(op, nullable=True))
+
     
     # ======== END ========
 

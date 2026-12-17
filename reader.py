@@ -1,4 +1,4 @@
-from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String, Character, make_list_except_end
+from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String, Character, make_list_except_end, Vector
 from exception import InvalidSyntax, UnclosedError
 from typing import Sequence, TypeVar, Generic
 from fractions import Fraction
@@ -341,6 +341,19 @@ def _parse_pair(parser: Buffer):
             lst.append(parse_expr(parser))
 
     return make_list_except_end(lst, end=end, immutable=True)
+
+
+@parse_rule("#(")
+def _parse_vector(parser: Buffer):
+    vec = []
+    while True:
+        if parser.eof():
+            raise UnclosedError
+        if parser.peek() == ")":
+            parser.next()
+            break
+        vec.append(parse_expr(parser))
+    return Vector.literal(vec)
 
 
 @parse_rule("'")

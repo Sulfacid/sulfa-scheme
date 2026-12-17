@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import cast, Callable
 from exception import (UnknownIdentifier, ArityError, NotCallable, NonSymbol, InvalidSignature, 
-                       ZeroDivision, TypeMismatch, Immutable, AccessToUninitialized, OutOfRange)
+                       ZeroDivision, TypeMismatch, Immutable, AccessToUninitialized, VectorEvaluate, OutOfRange)
 from fractions import Fraction
 import math
 
@@ -47,6 +47,9 @@ class Value(ABC):
     def _render(self) -> str:
         pass
 
+    def _render_with(self, visited: set) -> str:
+        return self._render()
+
     @abstractmethod
     def _evaluate(self, env) -> Value:
         pass
@@ -75,6 +78,11 @@ class Symbol(Value):
 
     def to_string(self) -> String:
         return String.literal(self.name)
+
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, Symbol):
+            return NotImplemented
+        return self.to_string() == other.to_string()
 
 
 class SelfEvaluating(Value):
@@ -169,9 +177,13 @@ class Number(SelfEvaluating):
             return Number(float(num.real), float(num.imag))
 
     def __eq__(self, other) -> bool:
+        if not isinstance(other, Number):
+            return NotImplemented
         return self.real == other.real and self.imag == other.imag
 
     def __lt__(self, other) -> bool:
+        if not isinstance(other, Number):
+            return NotImplemented
         Number.ensure_real(self)
         Number.ensure_real(other)
         return self.real < other.real
@@ -367,9 +379,13 @@ class Character(SelfEvaluating):
         return hash(self.val)
 
     def __eq__(self, other):
+        if not isinstance(other, Character):
+            return NotImplemented
         return self.val == other.val
 
     def __lt__(self, other) -> bool:
+        if not isinstance(other, Character):
+            return NotImplemented
         return self.val < other.val
 
     def __le__(self, other) -> bool:
@@ -416,8 +432,66 @@ class Character(SelfEvaluating):
 
 
 class Vector(Value):
-    pass
-    # TODO
+    TYPENAME = "vector"
+    def __init__(self, vector: list[Value | None], *, immutable=False):
+        self.stored: list[Value | None] = vector
+        self.immutable = immutable
+
+    def _render(self) -> str:
+        return self._render_with(set())
+
+    def _render_with(self, visited: set) -> str:
+        if any(e is None for e in self.stored):
+            return "#<include-uninitialized>"
+        if self in visited:
+            return "#<cycle>"
+        visited.add(self)
+        rendered = []
+        for e in self.stored:
+            assert e is not None
+            rendered.append(e._render_with(visited))
+        visited.remove(self)
+        return f"#({' '.join(rendered)})"
+
+    def _evaluate(self, env) -> Value:
+        raise VectorEvaluate(self)
+
+    @classmethod
+    def literal(cls, vector: list[Value]):
+        return cls(cast(list[Value | None], vector), immutable=True)
+
+    @classmethod
+    def make_vector(cls, length: int, fill: Value | None) -> Vector:
+        return cls([fill] * length)
+
+    def ref(self, k: int) -> Value:
+        if not 0 <= k < len(self.stored):
+            raise OutOfRange(0, len(self.stored) - 1, k)
+        res = self.stored[k]
+        if res is None:
+            raise AccessToUninitialized
+        return res
+
+    def set(self, k: int, obj: Value):
+        if not 0 <= k < len(self.stored):
+            raise OutOfRange(0, len(self.stored) - 1, k)
+        if self.immutable:
+            raise Immutable(self)
+        self.stored[k] = obj
+
+    def to_list(self) -> Pair | Nil:
+        if any(e is None for e in self.stored):
+            raise AccessToUninitialized
+        return make_list(cast(list[Value], self.stored))
+
+    def __len__(self) -> int:
+        return len(self.stored)
+
+    @staticmethod
+    def ensure_vector(val: Value) -> Vector:
+        if not isinstance(val, Vector):
+            raise TypeMismatch("vector", val)
+        return val
 
 
 class Nil(SelfEvaluating):
@@ -455,9 +529,6 @@ class Unspecified(SelfEvaluating):
     def _render(self):
         return "#<unspecified>"
 
-    def __bool__(self):
-        return False
-
 
 class Pair(Value):
     TYPENAME = "pair"
@@ -473,10 +544,8 @@ class Pair(Value):
         if self in visited:
             return "#<cycle>"
         visited.add(self)
-        if isinstance(self.fst, Pair):
-            fst_render = self.fst._render_with(visited)
-        else:
-            fst_render = self.fst._render()
+
+        fst_render = self.fst._render_with(visited)
         
         if isinstance(self.snd, Nil):
             res = f"({fst_render})"
@@ -486,7 +555,7 @@ class Pair(Value):
             else:
                 res = f"({fst_render} {self.snd._render_with(visited)[1:-1]})"
         else:
-            res = f"({fst_render} . {self.snd._render()})"
+            res = f"({fst_render} . {self.snd._render_with(visited)})"
         visited.remove(self)
         return res
 
@@ -532,7 +601,6 @@ def make_list_except_end(lst: list[Value], *, end: Value = Nil(), immutable: boo
         acc = Pair(v, acc, immutable=immutable)
     return acc
 
-
 def is_list(val: Value) -> bool:
     if not isinstance(val, (Nil, Pair)):
         return False
@@ -547,7 +615,6 @@ def is_list(val: Value) -> bool:
         cur = cur.snd
     return True
 
-
 def ensure_list(val: Value, *, nullable) -> Pair | Nil:
     matched = True
     if not is_list(val):
@@ -559,6 +626,21 @@ def ensure_list(val: Value, *, nullable) -> Pair | Nil:
         raise TypeMismatch("list" if nullable else "non-empty list", val)
     return cast(Pair | Nil, val)
 
+def list_to_string(lst) -> String:
+    """caller ensure_list before call"""
+    chars: list[str] = []
+    while not isinstance(lst, Nil):
+        chars.append(Character.ensure_char(lst.fst).val)
+        lst = lst.snd
+    return String.make_string_from_chars(chars)
+
+def list_to_vector(lst) -> Vector:
+    """caller ensure_list before call"""
+    vals = []
+    while not isinstance(lst, Nil):
+        vals.append(lst.fst)
+        lst = lst.snd
+    return Vector(vals)
 
 def to_python_list(scheme_list: Pair | Nil) -> list[Value]:
     assert isinstance(scheme_list, Nil) or is_list(scheme_list)
@@ -577,7 +659,7 @@ class String(SelfEvaluating):
         self.immutable = immutable
     
     def _render(self):
-        if None in self.stored:
+        if any(e is None for e in self.stored):
             return "#<include-uninitialized>"
         content = self.content()
         return f"\"{content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
@@ -586,9 +668,13 @@ class String(SelfEvaluating):
         return hash(tuple(self.stored))
 
     def __eq__(self, other):
-            return self.content() == other.content()
+        if not isinstance(other, String):
+            return NotImplemented
+        return self.content() == other.content()
     
     def __lt__(self, other) -> bool:
+        if not isinstance(other, String):
+            return NotImplemented
         return self.content() < other.content()
 
     def __le__(self, other) -> bool:
@@ -610,7 +696,7 @@ class String(SelfEvaluating):
         return Symbol(self.content())
 
     def content(self) -> str:
-        if None in self.stored:
+        if any(e is None for e in self.stored):
             raise AccessToUninitialized
         return ''.join(cast(list[str], self.stored))
 
@@ -660,12 +746,26 @@ class String(SelfEvaluating):
         if not start <= end:
             raise OutOfRange(start, None, end)
         substr = self.stored[start:end]
-        if None in substr:
+        if any(e is None for e in substr):
             raise AccessToUninitialized
         return String.make_string_from_chars(cast(list[str], substr))
 
     def fold(self) -> String:
         return String(_fold_string(self.content()), immutable=self.immutable)
+
+    def to_list(self) -> Pair | Nil:
+        res = Nil()
+        res_cur: Pair | None = None
+        for k in range(len(self)):
+            c = self.ref(k)
+            if isinstance(res, Nil):
+                res = Pair(c, Nil())
+                res_cur = res
+            else:
+                assert res_cur is not None
+                res_cur.snd = Pair(c, Nil())
+                res_cur = res_cur.snd
+        return res
 
 
 def _simple_upper(c: str) -> str:
@@ -785,19 +885,19 @@ def builtin_proc(name, min_args, max_args):
 #     return name in BUILTIN_TABLE
 
 
-def eqv(val1: Value, val2: Value) -> Boolean | Unspecified:
+def eqv(val1: Value, val2: Value) -> Boolean:
     ii = isinstance
     if type(val1) != type(val2):
         return Boolean(False)
     
     if ii(val1, Boolean):
         return Boolean(val1.val == cast(Boolean, val2).val)
-    if ii(val1, Symbol) and False: # TODO
-        return Boolean(True)
-    if ii(val1, Number): # TODO
+    if ii(val1, Symbol):
+        return Boolean(val1.to_string() == cast(Symbol, val2).to_string())
+    if ii(val1, Number):
         return Boolean(val1 == val2 and val1.is_exact() == cast(Number, val2).is_exact())
-    if ii(val1, Character) and False: # TODO
-        return
+    if ii(val1, Character):
+        return Boolean(val1 == val2)
     if ii(val1, Nil):
         return Boolean(True)
     if ii(val1, (Pair, Vector, String)):
@@ -805,7 +905,7 @@ def eqv(val1: Value, val2: Value) -> Boolean | Unspecified:
     if ii(val1, Procedure):
         return Boolean(val1 is val2)
     
-    return Unspecified()
+    return Boolean(val1 is val2)
 
 
 # ====== API ======

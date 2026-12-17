@@ -91,3 +91,8 @@ class OutOfRange(EvaluaterError):
         max_text = f"max {max}" if max is not None else ""
         infix = (min_text + ' ' + max_text).strip()
         super().__init__(f"out of range. {infix}, but got {got}")
+
+
+class VectorEvaluate(EvaluaterError):
+    def __init__(self, val: evaluater.Vector):
+        super().__init__(f"vector is not evaluate-able, use '{val}")
