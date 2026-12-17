@@ -55,6 +55,10 @@ def load_builtins(bind_to_env: Environment):
     def _builtin_eqv(env, op1, op2) -> Boolean:
         return Boolean(eqv(op1, op2))
 
+    @builtin_proc("eq?", 2, 2)
+    def _builtin_eq(env, op1, op2) -> Boolean:
+        return Boolean(eq(op1, op2))
+
 
     # ======== Number ========
 

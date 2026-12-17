@@ -20,6 +20,9 @@ class DataType:
     def _eqv_key(self) -> tuple:
         return ("obj", id(self))
 
+    def _eq_key(self):
+        return ("obj", id(self))
+
     def _call(self, env, operands: list[DataType]) -> DataType:
         raise NotCallable(self)
 
@@ -58,7 +61,27 @@ def eqv(val1: DataType, val2: DataType) -> bool:
     return eqv_key(val1) == eqv_key(val2)
 
 
-def evaluate_seq(env: Environment, lst: list[DataType], empty_val: DataType=Unspecified()) -> DataType:
+def eq_key(val: DataType) -> tuple:
+    return val._eq_key()
+
+
+def eq(val1: DataType, val2: DataType) -> bool:
+    return eq_key(val1) == eq_key(val2)
+
+
+def scheme_evaluate(env: Environment, val: DataType) -> DataType:
+    return val._evaluate(env)
+
+
+def scheme_render(val: DataType) -> str:
+    return val._render()
+
+
+def scheme_apply(env: Environment, procedure: DataType, args: list[DataType]) -> DataType:
+    return procedure._apply(env, args)
+
+
+def scheme_evaluate_seq(env: Environment, lst: list[DataType], empty_val: DataType=Unspecified()) -> DataType:
     if not lst:
         return empty_val
     return [e._evaluate(env) for e in lst][-1]

@@ -32,6 +32,9 @@ class Symbol(DataType):
     def _eqv_key(self) -> tuple:
         return ("symbol", self.name)
 
+    def _eq_key(self) -> tuple:
+        return ("symbol", self.name)
+
     @staticmethod
     def ensure_symbol(val: DataType) -> Symbol:
         if not isinstance(val, Symbol):
