@@ -1,0 +1,246 @@
+from . import DataType, SelfEvaluating
+from ..exception import TypeMismatch, ZeroDivision
+
+
+from fractions import Fraction
+import math
+
+
+class Number(SelfEvaluating):
+    TYPENAME = "number"
+
+    def __init__(self, real: Fraction | float, imag: Fraction | float = Fraction(0)):
+        if isinstance(real, int):
+            real = Fraction(real)
+        if isinstance(imag, int):
+            imag = Fraction(imag)
+        if imag == 0:
+            if isinstance(real, float) or isinstance(imag, float):
+                real = float(real)
+            imag = Fraction(0)
+        self.real: Fraction | float = real
+        self.imag: Fraction | float = imag
+
+    @classmethod
+    def Integer(cls, integer: int, exact=True) -> Number:
+        return cls(Fraction(integer) if exact else float(integer))
+
+    @staticmethod
+    def _render_part(part) -> str:
+        if isinstance(part, Fraction):
+            if part.denominator == 1:
+                return str(part.numerator)
+            return f"{part.numerator}/{part.denominator}"
+        return str(part)
+
+    def _render(self):
+        # TODO inf and nan
+        real_part = self._render_part(self.real)
+        if isinstance(self.imag, Fraction) and self.imag == 0:
+            return real_part
+
+        infix = '+' if self.imag >= 0 else '-'
+        return f"{real_part}{infix}{self._render_part(abs(self.imag))}i"
+
+    def _eqv_key(self) -> tuple:
+        return ("number", self.real, self.imag, self.is_exact())
+
+    def is_exact(self):
+        return isinstance(self.real, Fraction) and isinstance(self.imag, Fraction)
+
+    def is_real(self) -> bool:
+        return self.imag == 0
+
+    def is_integer(self) -> bool:
+        return self.is_real() and self == self.round()
+
+    @staticmethod
+    def ensure_number(val: DataType) -> Number:
+        if not isinstance(val, Number):
+            raise TypeMismatch("number", val)
+        return val
+
+    @staticmethod
+    def ensure_real(val: DataType) -> Number:
+        try:
+            val = Number.ensure_number(val)
+        except TypeMismatch:
+            raise TypeMismatch("real", val)
+        if not val.is_real():
+            raise TypeMismatch("real", val)
+        return val
+
+    @staticmethod
+    def ensure_integer(val: DataType) -> Number:
+        try:
+            val = Number.ensure_real(val)
+        except TypeMismatch:
+            raise TypeMismatch("integer", val)
+        if not val.is_integer():
+            raise TypeMismatch("integer", val)
+        return val
+
+    @staticmethod
+    def to_exact(num: Number) -> Number:
+        if num.is_exact():
+            return num
+        return Number(Fraction(num.real), Fraction(num.imag))
+
+    @staticmethod
+    def to_inexact(num: Number) -> Number:
+        if not num.is_exact():
+            return num
+        if num.is_real():
+            return Number(float(num.real), Fraction(0))
+        else:
+            return Number(float(num.real), float(num.imag))
+
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, Number):
+            return NotImplemented
+        return self.real == other.real and self.imag == other.imag
+
+    def __lt__(self, other) -> bool:
+        if not isinstance(other, Number):
+            return NotImplemented
+        Number.ensure_real(self)
+        Number.ensure_real(other)
+        return self.real < other.real
+
+    def __le__(self, other) -> bool:
+        return self == other or self < other
+
+    def __gt__(self, other) -> bool:
+        return not self <= other
+
+    def __ge__(self, other) -> bool:
+        return not self < other
+
+    def __hash__(self):
+        return hash((self.real, self.imag))
+
+    def is_even(self):
+        Number.ensure_integer(self)
+        return self.real % 2 == 0
+
+    def is_odd(self):
+        return not self.is_even()
+
+    def __add__(self, other):
+        return Number(self.real + other.real, self.imag + other.imag)
+
+    def __mul__(self, other):
+        return Number(
+            self.real * other.real - self.imag * other.imag, 
+            self.real * other.imag + self.imag * other.real
+        )
+
+    def __sub__(self, other):
+        return Number(self.real - other.real, self.imag - other.imag)
+
+    def __truediv__(self, other):
+        den = (other.real * other.real + other.imag * other.imag)
+        if den == 0:
+            raise ZeroDivision
+        return Number(
+            (self.real * other.real + self.imag * other.imag) / den,
+            (self.imag * other.real - self.real * other.imag) / den,
+        )
+
+    def __neg__(self):
+        return Number.Integer(0) - self
+
+    def abs(self) -> Number:
+        Number.ensure_real(self)
+        if self < Number.Integer(0):
+            return -self
+        return self
+
+    def round(self) -> Number:
+        Number.ensure_real(self)
+        return Number.Integer(round(self.real), self.is_exact())
+
+    def floor(self) -> Number:
+        Number.ensure_real(self)
+        return Number.Integer(math.floor(self.real), self.is_exact())
+
+    def ceil(self) -> Number:
+        Number.ensure_real(self)
+        return Number.Integer(math.ceil(self.real), self.is_exact())
+
+    def trunc(self) -> Number:
+        Number.ensure_real(self)
+        return Number.Integer(math.trunc(self.real), self.is_exact())
+
+    def qrm(self, other) -> tuple[Number, Number, Number]:
+        Number.ensure_integer(self)
+        Number.ensure_integer(other)
+        quotient: Number = self / other
+        zero = Number.Integer(0, self.is_exact() and other.is_exact())
+        if quotient.is_integer():
+            return quotient, zero, zero
+        quotient = quotient.trunc()
+        flag = self - quotient * other
+        if (self > zero) == (other > zero):
+            return quotient, flag, flag
+        else:
+            return quotient, flag, flag + other
+
+    @staticmethod
+    def gcd(*numbers: Number) -> Number:
+        if not numbers:
+            return Number.Integer(0)
+        lst = [Number.ensure_integer(n) for n in numbers]
+        res = math.gcd(*[int(n.real) for n in lst])
+        return Number.Integer(res, all(n.is_exact() for n in lst))
+
+    @staticmethod
+    def lcm(*numbers: Number) -> Number:
+        if not numbers:
+            return Number.Integer(1)
+        lst = [Number.ensure_integer(n) for n in numbers]
+        res = math.lcm(*[int(n.real) for n in lst])
+        return Number.Integer(res, all(n.is_exact() for n in lst))
+
+    def numerator(self) -> Number:
+        Number.ensure_real(self)
+        return Number.Integer(Fraction(self.real).numerator, self.is_exact())
+
+    def denominator(self) -> Number:
+        Number.ensure_real(self)
+        return Number.Integer(Fraction(self.real).denominator, self.is_exact())
+
+    def rationalize(self, tolerance: Number) -> Number:
+        Number.ensure_real(self)
+        Number.ensure_real(tolerance)
+        if tolerance < Number.Integer(0):
+            raise TypeMismatch("non-negative real", tolerance)
+        res_exact = self.is_exact() and tolerance.is_exact()
+        xr = self.real if isinstance(self.real, Fraction) else Fraction(self.real)
+        yr = tolerance.real if isinstance(tolerance.real, Fraction) else Fraction(tolerance.real)
+        res = _simplest_rational(xr - yr, xr + yr)
+        return Number(res if res_exact else float(res))
+
+
+def _simplest_rational(lo: Fraction, hi: Fraction) -> Fraction:
+    if lo > hi:
+        lo, hi = hi, lo
+    if lo == hi:
+        return lo
+    if lo <= 0 <= hi:
+        return Fraction(0)
+    if hi < 0:
+        return -_simplest_rational(-hi, -lo)
+
+    n = lo.numerator // lo.denominator
+    if lo == n:
+        return Fraction(n)
+    if hi >= n + 1:
+        return Fraction(n + 1)
+
+    # n < lo <= hi < n + 1
+    # r = n + 1/t
+    # [1/(hi-n), 1/(lo-n)]
+    return Fraction(n) + 1 / _simplest_rational(
+        1 / (hi - n), 1 / (lo - n)
+    )

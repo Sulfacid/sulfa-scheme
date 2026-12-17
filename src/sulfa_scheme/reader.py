@@ -1,25 +1,28 @@
-from evaluater import Value, Boolean, Symbol, Pair, Nil, Number, String, Character, make_list_except_end, Vector
-from exception import InvalidSyntax, UnclosedError
-from typing import Sequence, TypeVar, Generic
-from fractions import Fraction
+from .datatypes import DataType
+from .datatypes.text import Symbol, String, Character
+from .datatypes.boolean import Boolean
+from .datatypes.container import Pair, Nil, Vector, make_list_except_end
+from .exception import InvalidSyntax, UnclosedError
+from .number_parser import parse_number
+
+
+from typing import Sequence
 import re
 
 
-T = TypeVar("T")
-
-class Buffer(Generic[T]):
-    def __init__(self, iterable: Sequence[T]):
-        self.iterable: Sequence[T] = iterable
+class Buffer:
+    def __init__(self, iterable: Sequence[str]):
+        self.iterable: Sequence[str] = iterable
         self.cursor: int = 0
 
     def eof(self) -> bool:
         return self.cursor >= len(self.iterable)
 
-    def peek(self) -> T:
+    def peek(self) -> str:
         assert not self.eof()
         return self.iterable[self.cursor]
 
-    def next(self) -> T:
+    def next(self) -> str:
         res = self.peek()
         self.cursor += 1
         return res
@@ -177,138 +180,6 @@ def _parse_character(matched: re.Match):
     return Character(char)
 
 
-_RADIX_DIGITS = {
-    2: "01",
-    8: "01234567",
-    10: "0123456789",
-    16: "0123456789abcdef"
-}
-
-_RADIX_TABLE = {"b": 2, "o": 8, "d": 10, "x": 16}
-_EXACTNESS_TABLE = {"i": False, "e": True}
-
-def parse_number(token: str) -> Number | None:
-    s = token.lower()
-
-    radix, exactness = 10, None
-    seen_radix = False
-    seen_exactness = False
-    i = 0
-    while i < len(s) and s[i] == "#":
-        if i + 1 >= len(s):
-            return None
-        c = s[i+1]
-        if c in _RADIX_TABLE:
-            if seen_radix: return None
-            seen_radix = True
-            radix = _RADIX_TABLE[c]
-        elif c in _EXACTNESS_TABLE:
-            if seen_exactness: return None
-            seen_exactness = True
-            exactness = _EXACTNESS_TABLE[c]
-        else:
-            return None
-        i += 2
-    return _parse_complex(s[i:], radix, exactness)
-
-
-def _parse_complex(s: str, radix: int=10, exactness: bool | None=None) -> Number | None:
-    # TODO: @
-    # +i, -i
-    if s == "+i":
-        return Number(Fraction(0), Fraction(1)) if exactness is None or exactness else Number(float(0), float(1))
-    if s == "-i":
-        return Number(Fraction(0), Fraction(-1)) if exactness is None or exactness else Number(float(0), float(-1))
-    
-    real: Fraction | float | None
-    rest: str
-
-    real, rest = _scan_real(s, radix=radix, unsigned=False, exactness=exactness)
-
-    if real is None:
-        return None
-    
-    imag_sign = 1
-    imag = None
-    if (s.startswith('+') or s.startswith('-')) and rest == 'i':
-        # parsed <real>i -> imag
-        return Number(Fraction(0), real)
-    
-    if rest:
-        # parsed <real> +|- <ureal> i
-        if rest.startswith('+') or rest.startswith('-'):
-            imag_sign = 1 if rest.startswith('+') else -1
-            if rest in ("+i", "-i"):
-                imag = Fraction(1) if exactness is None or exactness else float(1)
-            else:
-                imag, ii = _scan_real(rest[1:], radix=radix, unsigned=True, exactness=exactness)
-                if ii != 'i':
-                    return None
-        else:
-            return None
-    
-    if imag is None:
-        return Number(real)
-    return Number(real, imag * imag_sign)
-
-
-def _scan_real(s: str, *, radix: int, unsigned: bool, exactness: bool | None) -> tuple[Fraction | float | None, str]:
-    """scan a real number. return a scanned value and the rest string"""
-    digits = set(_RADIX_DIGITS[radix])
-
-    i = 0
-    uinteger = ""
-    prefix = ""
-    if not unsigned:
-        if s.startswith("+"):
-            prefix = "+"
-            i += 1
-        elif s.startswith("-"):
-            prefix = "-"
-            i += 1
-
-    numerator = None
-    denominator = None
-    while i < len(s):
-        char = s[i]
-        if char in digits: # TODO or char == "#" and radix == 10:
-            if numerator is None:
-                uinteger += char
-            else:
-                assert denominator is not None
-                denominator += char
-        elif char == '/':
-            if numerator is None:
-                numerator = uinteger
-                denominator = ""
-            else:
-                return None, s[i:]
-        elif radix == 10:
-            # TODO: decimal
-            break
-        else:
-            break
-        i += 1
-    
-    if not uinteger:
-        return None, s[i:]
-    
-    if numerator is None or denominator is None:
-        res = Fraction(int(prefix + uinteger, radix))
-        if exactness is not None and not exactness:
-            res = float(res)
-        return res, s[i:]
-    
-    if not numerator or not denominator:
-        return None, s[i:]
-    if int(denominator, radix) == 0:
-        return None, s[i:]
-    res = Fraction(int(prefix + numerator, radix), int(denominator, radix))
-    if exactness is not None and not exactness:
-        res = float(res)
-    return res, s[i:]
-
-
 @parse_rule("(")
 def _parse_pair(parser: Buffer):
     lst = []
@@ -371,7 +242,7 @@ def _parse_quasiquote(parser: Buffer):
     return Pair(Symbol("quasiquote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
-def parse_expr(parser: Buffer) -> Value:
+def parse_expr(parser: Buffer) -> DataType:
     if parser.eof():
         raise InvalidSyntax("eof")
     token = parser.next()
@@ -402,7 +273,7 @@ def tokenize(text):
     return tokens
 
 
-def parse_tokens(tokens: list[str]) -> list[Value]:
+def parse_tokens(tokens: list[str]) -> list[DataType]:
     parser = Buffer(tokens)
     res = []
     while not parser.eof():
@@ -410,5 +281,5 @@ def parse_tokens(tokens: list[str]) -> list[Value]:
     return res
 
 
-def scheme_read(text) -> list[Value]:
+def scheme_read(text) -> list[DataType]:
     return parse_tokens(tokenize(text))

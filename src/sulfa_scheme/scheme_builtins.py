@@ -1,11 +1,46 @@
-from evaluater import builtin_proc, bind_builtin, BUILTIN_TABLE, Environment, is_list, make_list, ensure_list, list_to_string, list_to_vector
-from evaluater import eqv
-from evaluater import Nil, Unspecified, Boolean, Symbol, Number, Character, Pair, Vector, String, Procedure, Value
-from exception import TypeMismatch
+from .environment import Environment
+from .datatypes import DataType, Unspecified, eqv
+from .datatypes.number import Number
+from .datatypes.boolean import Boolean
+from .datatypes.text import Symbol, Character, String
+from .datatypes.container import Pair, Nil, Vector, make_list, is_list, ensure_list
+from .datatypes.applicable import Procedure
+from .datatypes.convert import char2integer, integer2char, symbol2string, string2symbol, string2list, list2string, vector2list, list2vector
+from .exception import TypeMismatch, ArityError
 import sys
 import math
 from itertools import product
 from typing import cast
+
+
+BUILTIN_TABLE: dict[str, DataType] = {}
+
+def bind_builtin(name, val: DataType):
+    BUILTIN_TABLE[name] = val
+
+def builtin_proc(name, min_args, max_args):
+    def reg(fn):
+        bind_builtin(name, _BuiltinProcedure(name, fn, min_args, max_args))
+        return fn
+    return reg
+
+
+class _BuiltinProcedure(Procedure):
+    def __init__(self, name, fn, min_args: int = 0, max_args: int | None = 0):
+        self.name = name
+        self.fn = fn
+        self.min_args: int = min_args
+        self.max_args: int | None = max_args
+
+    def _apply(self, env, arguments: list[DataType]) -> DataType:
+        if len(arguments) < self.min_args:
+            raise ArityError(self.min_args, len(arguments))
+        if self.max_args is not None and len(arguments) > self.max_args:
+            raise ArityError(self.max_args, len(arguments))
+        return self.fn(env, *arguments)
+
+    def _render(self) -> str:
+        return f"#[{self.name}]"
 
 
 def load_builtins(bind_to_env: Environment):
@@ -18,7 +53,7 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("eqv?", 2, 2)
     def _builtin_eqv(env, op1, op2) -> Boolean:
-        return eqv(op1, op2)
+        return Boolean(eqv(op1, op2))
 
 
     # ======== Number ========
@@ -232,10 +267,10 @@ def load_builtins(bind_to_env: Environment):
     def _builtin_is_pair(env, op) -> Boolean:
         return Boolean(isinstance(op, Pair))
 
-    def _car(env, op) -> Value:
+    def _car(env, op) -> DataType:
         return Pair.ensure_pair(op).fst
 
-    def _cdr(env, op) -> Value:
+    def _cdr(env, op) -> DataType:
         return Pair.ensure_pair(op).snd
 
     def _make_cxr(letters: str):
@@ -341,7 +376,7 @@ def load_builtins(bind_to_env: Environment):
         return res
 
     @builtin_proc("list-ref", 2, 2)
-    def _builtin_list_ref(env, op1, op2) -> Value:
+    def _builtin_list_ref(env, op1, op2) -> DataType:
         op1 = ensure_list(op1, nullable=True)
         try:
             op2 = Number.ensure_integer(op2)
@@ -367,11 +402,11 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("symbol->string", 1, 1)
     def _builtin_symbol2string(env, op) -> String:
-        return Symbol.ensure_symbol(op).to_string()
+        return symbol2string(Symbol.ensure_symbol(op))
 
     @builtin_proc("string->symbol", 1, 1)
     def _builtin_string2symbol(env, op) -> Symbol:
-        return String.ensure_string(op).to_symbol()
+        return string2symbol(String.ensure_string(op))
 
 
     # ======== Character ========
@@ -421,11 +456,11 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("char->integer", 1, 1)
     def _builtin_char2int(env, op) -> Number:
-        return Character.ensure_char(op).to_int()
+        return char2integer(Character.ensure_char(op))
 
     @builtin_proc("integer->char", 1, 1)
     def _builtin_int2char(env, op) -> Character:
-        return Number.ensure_integer(op).to_char()
+        return integer2char(Number.ensure_integer(op))
 
     @builtin_proc("char-upcase", 1, 1)
     def _builtin_char_upcase(env, op) -> Character:
@@ -521,11 +556,11 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("string->list", 1, 1)
     def _builtin_string2list(env, op) -> Pair | Nil:
-        return String.ensure_string(op).to_list()
+        return string2list(String.ensure_string(op))
 
     @builtin_proc("list->string", 1, 1)
     def _builtin_list2string(env, op) -> String:
-        return list_to_string(ensure_list(op, nullable=True))
+        return list2string(ensure_list(op, nullable=True))
 
     def _make_string_cmp(method):
         def _cmp(env, *ops) -> Boolean:
@@ -572,7 +607,7 @@ def load_builtins(bind_to_env: Environment):
         return Number.Integer(len(Vector.ensure_vector(op)))
 
     @builtin_proc("vector-ref", 2, 2)
-    def _builtin_vector_ref(env, op1, op2) -> Value:
+    def _builtin_vector_ref(env, op1, op2) -> DataType:
         try:
             k = int(Number.ensure_integer(op2).real)
         except TypeMismatch:
@@ -594,14 +629,14 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("vector->list", 1, 1)
     def _builtin_vector2list(env, op) -> Pair | Nil:
-        return Vector.ensure_vector(op).to_list()
+        return vector2list(Vector.ensure_vector(op))
 
     @builtin_proc("list->vector", 1, 1)
     def _builtin_list2vector(env, op) -> Vector:
-        return list_to_vector(ensure_list(op, nullable=True))
+        return list2vector(ensure_list(op, nullable=True))
 
     
     # ======== END ========
 
     for k, v in BUILTIN_TABLE.items():
-        bind_to_env.bind(k, v)
+        bind_to_env.bind_value(k, v)

@@ -1,0 +1,189 @@
+from . import DataType, SelfEvaluating
+from ..exception import TypeMismatch, VectorEvaluate, OutOfRange, Immutable, AccessToUninitialized
+
+
+from typing import cast
+
+
+class Pair(DataType):
+    TYPENAME = "pair"
+    def __init__(self, fst: DataType, snd: DataType, *, immutable: bool = False):
+        self.fst = fst
+        self.snd = snd
+        self.immutable = immutable
+
+    def _render(self):
+        return self._render_with(set())
+
+    def _render_with(self, visited: set):
+        if self in visited:
+            return "#<cycle>"
+        visited.add(self)
+
+        fst_render = self.fst._render_with(visited)
+        
+        if isinstance(self.snd, Nil):
+            res = f"({fst_render})"
+        elif isinstance(self.snd, Pair):
+            if self.snd in visited:
+                res = f"({fst_render} . #<cycle>)"
+            else:
+                res = f"({fst_render} {self.snd._render_with(visited)[1:-1]})"
+        else:
+            res = f"({fst_render} . {self.snd._render_with(visited)})"
+        visited.remove(self)
+        return res
+
+    def _evaluate(self, env):
+        ensure_list(self, nullable=True)
+        assert isinstance(self.snd, (Nil, Pair))
+        operator = self.fst._evaluate_operator(env)
+        return operator._call(env, to_python_list(self.snd))
+
+    @staticmethod
+    def ensure_pair(val: DataType) -> Pair:
+        if not isinstance(val, Pair):
+            raise TypeMismatch("pair", val)
+        return val
+
+    def set_fst(self, val: DataType):
+        if self.immutable:
+            raise Immutable(self)
+        self.fst = val
+
+    def set_snd(self, val: DataType):
+        if self.immutable:
+            raise Immutable(self)
+        self.snd = val
+
+    def _eqv_key(self):
+        return ("pair", id(self))
+
+
+class Nil(SelfEvaluating):
+    TYPENAME = "nil"
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __init__(self):
+        if getattr(self, "_initialized", False):
+            return
+        self._initialized = True
+
+    def _render(self):
+        return "()"
+
+    def _eqv_key(self):
+        return ("nil",)
+
+
+def make_list(lst: list[DataType], *, immutable: bool = False) -> Pair | Nil:
+    acc = Nil()
+    for v in reversed(lst):
+        acc = Pair(v, acc, immutable=immutable)
+    return acc
+
+def make_list_except_end(lst: list[DataType], *, end: DataType = Nil(), immutable: bool = False) -> Pair | DataType:
+    acc = end
+    for v in reversed(lst):
+        acc = Pair(v, acc, immutable=immutable)
+    return acc
+
+def is_list(val: DataType) -> bool:
+    if not isinstance(val, (Nil, Pair)):
+        return False
+    cur = val
+    visited = set()
+    while not isinstance(cur, Nil):
+        if not isinstance(cur, Pair):
+            return False
+        if cur in visited:
+            return False
+        visited.add(cur)
+        cur = cur.snd
+    return True
+
+def ensure_list(val: DataType, *, nullable) -> Pair | Nil:
+    matched = True
+    if not is_list(val):
+        matched = False
+    elif isinstance(val, Nil) and not nullable:
+        matched = False
+    
+    if not matched:
+        raise TypeMismatch("list" if nullable else "non-empty list", val)
+    return cast(Pair | Nil, val)
+
+def to_python_list(scheme_list: Pair | Nil) -> list[DataType]:
+    assert isinstance(scheme_list, Nil) or is_list(scheme_list)
+    cur = scheme_list
+    res = []
+    while not isinstance(cur, Nil):
+        res.append(cast(Pair, cur).fst)
+        cur = cast(Pair, cur).snd
+    return res
+
+
+class Vector(DataType):
+    TYPENAME = "vector"
+    def __init__(self, vector: list[DataType | None], *, immutable=False):
+        self.stored: list[DataType | None] = vector
+        self.immutable = immutable
+
+    def _render(self) -> str:
+        return self._render_with(set())
+
+    def _render_with(self, visited: set) -> str:
+        if any(e is None for e in self.stored):
+            return "#<include-uninitialized>"
+        if self in visited:
+            return "#<cycle>"
+        visited.add(self)
+        rendered = []
+        for e in self.stored:
+            assert e is not None
+            rendered.append(e._render_with(visited))
+        visited.remove(self)
+        return f"#({' '.join(rendered)})"
+
+    def _evaluate(self, env) -> DataType:
+        raise VectorEvaluate(self)
+
+    @classmethod
+    def literal(cls, vector: list[DataType]):
+        return cls(cast(list[DataType | None], vector), immutable=True)
+
+    @classmethod
+    def make_vector(cls, length: int, fill: DataType | None) -> Vector:
+        return cls([fill] * length)
+
+    def ref(self, k: int) -> DataType:
+        if not 0 <= k < len(self.stored):
+            raise OutOfRange(0, len(self.stored) - 1, k)
+        res = self.stored[k]
+        if res is None:
+            raise AccessToUninitialized
+        return res
+
+    def set(self, k: int, obj: DataType):
+        if not 0 <= k < len(self.stored):
+            raise OutOfRange(0, len(self.stored) - 1, k)
+        if self.immutable:
+            raise Immutable(self)
+        self.stored[k] = obj
+
+    def __len__(self) -> int:
+        return len(self.stored)
+
+    @staticmethod
+    def ensure_vector(val: DataType) -> Vector:
+        if not isinstance(val, Vector):
+            raise TypeMismatch("vector", val)
+        return val
+
+    def _eqv_key(self) -> tuple:
+        return ("vector", id(self))
