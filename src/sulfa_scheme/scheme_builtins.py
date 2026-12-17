@@ -1,9 +1,9 @@
 from .environment import Environment
-from .datatypes import DataType, Unspecified, eqv
+from .datatypes import DataType, Unspecified, eqv, eq, scheme_apply
 from .datatypes.number import Number
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol, Character, String
-from .datatypes.container import Pair, Nil, Vector, make_list, is_list, ensure_list
+from .datatypes.container import Pair, Nil, Vector, make_list, is_list, ensure_list, to_python_list
 from .datatypes.applicable import Procedure
 from .datatypes.convert import char2integer, integer2char, symbol2string, string2symbol, string2list, list2string, vector2list, list2vector
 from .exception import TypeMismatch, ArityError
@@ -634,6 +634,41 @@ def load_builtins(bind_to_env: Environment):
     @builtin_proc("list->vector", 1, 1)
     def _builtin_list2vector(env, op) -> Vector:
         return list2vector(ensure_list(op, nullable=True))
+
+    @builtin_proc("vector-fill!", 2, 2)
+    def _builtin_vector_fill(env, op1, op2) -> Unspecified:
+        Vector.ensure_vector(op1).fill(op2)
+        return Unspecified()
+
+
+    # ======== Boolean ========
+
+
+    @builtin_proc("boolean?", 1, 1)
+    def _builtin_is_boolean(env, op) -> Boolean:
+        return Boolean(isinstance(op, Boolean))
+
+    @builtin_proc("not", 1, 1)
+    def _builtin_not(env, op) -> Boolean:
+        return Boolean(not Boolean.predicate(op))
+
+    
+
+
+    # ======== Procedure ========
+
+
+    @builtin_proc("procedure?", 1, 1)
+    def _builtin_is_procedure(env, op) -> Boolean:
+        return Boolean(isinstance(op, Procedure))
+
+    @builtin_proc("apply", 2, None)
+    def _builtin_apply(env, ops) -> DataType:
+        proc = ops[0]
+        args = ops[1:-1] + to_python_list(ensure_list(ops[-1], nullable=True))
+        return scheme_apply(env, proc, args)
+
+    # TODO
 
     
     # ======== END ========

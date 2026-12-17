@@ -187,3 +187,9 @@ class Vector(DataType):
 
     def _eqv_key(self) -> tuple:
         return ("vector", id(self))
+
+    def fill(self, val: DataType):
+        if self.immutable:
+            raise Immutable(self)
+        for i in range(len(self.stored)):
+            self.stored[i] = val
