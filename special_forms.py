@@ -1,4 +1,4 @@
-from evaluater import special_form, scheme_evaluate, Pair, to_python_list, ensure_list, scheme_evaluate_seq
+from evaluater import special_form, scheme_evaluate, Pair, to_python_list, ensure_list, scheme_evaluate_seq, eqv_key
 from evaluater import Environment, Pair, Nil, Symbol, LambdaProcedure, Value, Unspecified, Boolean
 from exception import BadSpecialForm, ArityError, UnknownIdentifier, InvalidSignature
 from typing import cast
@@ -136,7 +136,7 @@ def reg_special_forms():
         key_expr = operands[0]
         clauses = operands[1:]
         key = scheme_evaluate(env, key_expr)
-        seen_data = {}
+        seen_data: dict[tuple, Value] = {}
         else_exprs = None
         for i, clause in enumerate(clauses):
             clause = cast(Pair, ensure_list(clause, nullable=False))
@@ -146,11 +146,13 @@ def reg_special_forms():
                 continue
             datum_list = to_python_list(ensure_list(datum_exprs, nullable=True))
             for datum in datum_list:
-                if datum in seen_data:
+                key_datum = eqv_key(datum)
+                if key_datum in seen_data:
                     raise BadSpecialForm("duplicate datum")
-                seen_data[datum] = exprs
-        if key in seen_data:
-            execute_exprs = to_python_list(ensure_list(seen_data[key], nullable=False))
+                seen_data[key_datum] = exprs
+        key_val = eqv_key(key)
+        if key_val in seen_data:
+            execute_exprs = to_python_list(ensure_list(seen_data[key_val], nullable=False))
             return scheme_evaluate_seq(env, execute_exprs)
         elif else_exprs is not None:
             execute_exprs = to_python_list(ensure_list(else_exprs, nullable=False))

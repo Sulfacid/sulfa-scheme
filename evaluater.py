@@ -877,35 +877,30 @@ def builtin_proc(name, min_args, max_args):
         return fn
     return reg
 
-# def find_builtin(name) -> Value | None:
-#     """check if exists before call"""
-#     return BUILTIN_TABLE[name]
 
-# def has_builtin(name) -> bool:
-#     return name in BUILTIN_TABLE
-
+def eqv_key(val: Value) -> tuple:
+    if isinstance(val, Boolean):
+        return ("bool", val.val)
+    if isinstance(val, Symbol):
+        return ("symbol", val.name)
+    if isinstance(val, Number):
+        return ("number", val.real, val.imag, val.is_exact())
+    if isinstance(val, Character):
+        return ("character", val.val)
+    if isinstance(val, Nil):
+        return ("nil",)
+    if isinstance(val, Pair):
+        return ("pair", id(val))
+    if isinstance(val, String):
+        return ("string", id(val))
+    if isinstance(val, Vector):
+        return ("vector", id(val))
+    if isinstance(val, Procedure):
+        return ("procedure", id(val))
+    return ("obj", id(val))
 
 def eqv(val1: Value, val2: Value) -> Boolean:
-    ii = isinstance
-    if type(val1) != type(val2):
-        return Boolean(False)
-    
-    if ii(val1, Boolean):
-        return Boolean(val1.val == cast(Boolean, val2).val)
-    if ii(val1, Symbol):
-        return Boolean(val1.to_string() == cast(Symbol, val2).to_string())
-    if ii(val1, Number):
-        return Boolean(val1 == val2 and val1.is_exact() == cast(Number, val2).is_exact())
-    if ii(val1, Character):
-        return Boolean(val1 == val2)
-    if ii(val1, Nil):
-        return Boolean(True)
-    if ii(val1, (Pair, Vector, String)):
-        return Boolean(val1 is val2)
-    if ii(val1, Procedure):
-        return Boolean(val1 is val2)
-    
-    return Boolean(val1 is val2)
+    return Boolean(eqv_key(val1) == eqv_key(val2))
 
 
 # ====== API ======
