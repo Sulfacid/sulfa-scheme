@@ -1,6 +1,6 @@
-from .evaluater import scheme_evaluate, scheme_evaluate_seq
 from .environment import Environment
 from .datatypes import DataType, Unspecified, eqv_key
+from .datatypes import scheme_evaluate, scheme_evaluate_seq
 from .datatypes.container import to_python_list, ensure_list, Pair, Nil, make_list
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol

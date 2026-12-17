@@ -1,6 +1,6 @@
 from .bootstrap import scheme_init
 from .reader import scheme_read
-from .evaluater import scheme_evaluate, scheme_render
+from .datatypes import scheme_evaluate, scheme_render
 from .exception import SchemeError, UnclosedError
 
 
