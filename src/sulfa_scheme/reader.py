@@ -239,6 +239,11 @@ def _parse_unquote(parser: Buffer):
     return Pair(Symbol("unquote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
+@parse_rule(",@")
+def _parse_unquote_slicing(parser: Buffer):
+    return Pair(Symbol("unquote-splicing"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
+
+
 @parse_rule("`")
 def _parse_quasiquote(parser: Buffer):
     return Pair(Symbol("quasiquote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)

@@ -54,9 +54,10 @@ def _ensure_args(min: int, max: int | None, got) -> list[DataType]:
 def _is_aux_keyword(env: Environment, val: DataType, name: str) -> bool:
     if not isinstance(val, Symbol) or val.name != name:
         return False
-    if env.lookup(name) is None:
+    binding = env.lookup(name)
+    if binding is None:
         return True
-    return False
+    return isinstance(binding.value, _SpecialForm) and binding.value.name == name
 
 
 class _LambdaProcedure(Procedure):
@@ -298,10 +299,49 @@ def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType:
 def _sf_begin(env: Environment, ops: list[DataType]) -> DataType:
     return scheme_evaluate_seq(env, _ensure_args(1, None, ops))
 
-    # @special_form("quasiquote")
-    # def _sf_quasiquote(env: Environment, ops: list[DataType]) -> Value:
-    #     quoted = _ensure_args(1, 1, ops)[0]
+
+def _handle_quasi(env: Environment, quoted: DataType, quasi_depth: int) -> DataType:
+    if isinstance(quoted, Vector):
+        lst = quoted.to_python_list()
+        assert all(e is not None for e in lst)
+        return Vector.literal(
+            [_handle_quasi(env, e, quasi_depth) for e in cast(list[DataType], lst)]
+        )
+    if not isinstance(quoted, Pair):
+        return quoted
+    
+    if _is_aux_keyword(env, quoted.fst, "quasiquote"):
+        lst = _ensure_args(2, 2, quoted)
+        return make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth+1)], immutable=True)
+    if any(_is_aux_keyword(env, quoted.fst, k) for k in ("unquote", "unquote-splicing")):
+        lst = _ensure_args(2, 2, quoted)
+        if quasi_depth == 1:
+            return scheme_evaluate(env, lst[1])
+        return make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth-1)], immutable=True)
+    if isinstance(quoted.fst, Pair) and _is_aux_keyword(env, quoted.fst.fst, "unquote-splicing"):
+        lst = _ensure_args(2, 2, quoted.fst)
+        if quasi_depth == 1:
+            spliced = list_to_python_list(
+                ensure_list(scheme_evaluate(env, lst[1]), nullable=True)
+            )
+            tail =_handle_quasi(env, quoted.snd, quasi_depth)
+            for item in reversed(spliced):
+                tail = Pair(item, tail)
+            return tail
+        return Pair(
+            make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth - 1)], immutable=True),
+            _handle_quasi(env, quoted.snd, quasi_depth),
+            immutable=True,
+        )
+
+    return Pair(
+        _handle_quasi(env, quoted.fst, quasi_depth),
+        _handle_quasi(env, quoted.snd, quasi_depth),
+        immutable=True
+    )
 
 
-    for k, v in SPECIALFORM_TABLE.items():
-        bind_to_env.bind_syntax(k, v)
+@special_form("quasiquote")
+def _sf_quasiquote(env: Environment, ops: list[DataType]) -> DataType:
+    quoted = _ensure_args(1, 1, ops)[0]
+    return _handle_quasi(env, quoted, 1)
