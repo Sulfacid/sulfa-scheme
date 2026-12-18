@@ -38,7 +38,7 @@ class Pair(DataType):
         ensure_list(self, nullable=True)
         assert isinstance(self.snd, (Nil, Pair))
         operator = self.fst._evaluate_operator(env)
-        return operator.call(env, to_python_list(self.snd))
+        return operator.call(env, list_to_python_list(self.snd))
 
     @staticmethod
     def ensure_pair(val: DataType) -> Pair:
@@ -134,7 +134,7 @@ def ensure_list(val: DataType, *, nullable) -> Pair | Nil:
         raise TypeMismatch("list" if nullable else "non-empty list", val)
     return cast(Pair | Nil, val)
 
-def to_python_list(scheme_list: Pair | Nil) -> list[DataType]:
+def list_to_python_list(scheme_list: Pair | Nil) -> list[DataType]:
     assert isinstance(scheme_list, Nil) or is_list(scheme_list)
     cur = scheme_list
     res = []
@@ -147,20 +147,20 @@ def to_python_list(scheme_list: Pair | Nil) -> list[DataType]:
 class Vector(DataType):
     TYPENAME = "vector"
     def __init__(self, vector: list[DataType | None], *, immutable=False):
-        self.stored: list[DataType | None] = vector
+        self._stored: list[DataType | None] = vector
         self.immutable = immutable
 
     def render(self) -> str:
         return self._render_with(set())
 
     def _render_with(self, visited: set) -> str:
-        if any(e is None for e in self.stored):
+        if any(e is None for e in self._stored):
             return "#<include-uninitialized>"
         if self in visited:
             return "#<cycle>"
         visited.add(self)
         rendered = []
-        for e in self.stored:
+        for e in self._stored:
             assert e is not None
             rendered.append(e._render_with(visited))
         visited.remove(self)
@@ -178,22 +178,22 @@ class Vector(DataType):
         return cls([fill] * length)
 
     def ref(self, k: int) -> DataType:
-        if not 0 <= k < len(self.stored):
-            raise OutOfRange(0, len(self.stored) - 1, k)
-        res = self.stored[k]
+        if not 0 <= k < len(self._stored):
+            raise OutOfRange(0, len(self._stored) - 1, k)
+        res = self._stored[k]
         if res is None:
             raise AccessToUninitialized
         return res
 
     def set(self, k: int, obj: DataType):
-        if not 0 <= k < len(self.stored):
-            raise OutOfRange(0, len(self.stored) - 1, k)
+        if not 0 <= k < len(self._stored):
+            raise OutOfRange(0, len(self._stored) - 1, k)
         if self.immutable:
             raise Immutable(self)
-        self.stored[k] = obj
+        self._stored[k] = obj
 
     def __len__(self) -> int:
-        return len(self.stored)
+        return len(self._stored)
 
     @staticmethod
     def ensure_vector(val: DataType) -> Vector:
@@ -207,8 +207,8 @@ class Vector(DataType):
     def fill(self, val: DataType):
         if self.immutable:
             raise Immutable(self)
-        for i in range(len(self.stored)):
-            self.stored[i] = val
+        for i in range(len(self._stored)):
+            self._stored[i] = val
 
     def _do_equal(self, other, seen):
         if not isinstance(other, Vector):
@@ -227,3 +227,6 @@ class Vector(DataType):
             if not x._do_equal(y, seen):
                 return False
         return True
+
+    def to_python_list(self) -> list[DataType | None]:
+        return self._stored[:]

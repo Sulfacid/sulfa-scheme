@@ -1,7 +1,7 @@
 from .environment import Environment
 from .datatypes import DataType, Unspecified, scheme_eqv_key
 from .datatypes import scheme_evaluate, scheme_evaluate_seq
-from .datatypes.container import to_python_list, ensure_list, Pair, Nil, make_list
+from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, make_list, is_list, Vector
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
 from .datatypes.applicable import Applicable, Procedure

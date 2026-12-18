@@ -3,7 +3,7 @@ from .datatypes import DataType, Unspecified, scheme_evaluate, scheme_apply, sch
 from .datatypes.number import Number
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol, Character, String
-from .datatypes.container import Pair, Nil, Vector, make_list, is_list, ensure_list, to_python_list
+from .datatypes.container import Pair, Nil, Vector, make_list, is_list, ensure_list, list_to_python_list
 from .datatypes.applicable import Procedure
 from .datatypes.convert import char2integer, integer2char, symbol2string, string2symbol, string2list, list2string, vector2list, list2vector
 from .exception import TypeMismatch, ArityError
@@ -671,16 +671,40 @@ def load_builtins(bind_to_env: Environment):
         return Boolean(isinstance(op, Procedure))
 
     @builtin_proc("apply", 2, None)
-    def _builtin_apply(env, ops) -> DataType:
+    def _builtin_apply(env, *ops) -> DataType:
         proc = ops[0]
-        args = ops[1:-1] + to_python_list(ensure_list(ops[-1], nullable=True))
+        args = list(ops[1:-1]) + list_to_python_list(ensure_list(ops[-1], nullable=True))
         return scheme_apply(env, proc, args)
 
     @builtin_proc("eval", 1, 1)
     def _builtin_eval(env, op) -> DataType:
         return scheme_evaluate(env, op)
 
-    # TODO
+    @builtin_proc("map", 2, None)
+    def _builtin_map(env, proc, *ops) -> DataType:
+        ops = [list_to_python_list(ensure_list(op, nullable=True)) for op in ops]
+        num = len(ops[0])
+        for op in ops:
+            if len(op) != num:
+                raise ArityError(num, len(op))
+        return make_list(list(
+                map(
+                    lambda args: scheme_apply(env, proc, list(args)),
+                    zip(*ops)
+                )
+            )
+        )
+
+    @builtin_proc("for-each", 2, None)
+    def _builtin_foreach(env, proc, *ops) -> Unspecified:
+        ops = [list_to_python_list(ensure_list(op, nullable=True)) for op in ops]
+        num = len(ops[0])
+        for op in ops:
+            if len(op) != num:
+                raise ArityError(num, len(op))
+        for args in zip(*ops):
+            scheme_apply(env, proc, list(args))
+        return Unspecified()
 
     
     # ======== END ========

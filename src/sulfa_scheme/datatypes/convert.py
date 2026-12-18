@@ -25,9 +25,9 @@ def char2integer(src: Character) -> Number:
 
 
 def vector2list(src: Vector) -> Pair | Nil:
-    if any(e is None for e in src.stored):
+    if any(e is None for e in src.to_python_list()):
         raise AccessToUninitialized
-    return make_list(cast(list[DataType], src.stored))
+    return make_list(cast(list[DataType], src.to_python_list()))
 
 
 def list2vector(src: Pair | Nil) -> Vector:
