@@ -14,6 +14,12 @@ from typing import cast
 SPECIALFORM_TABLE = {}
 
 
+def load_special_forms(bind_to_env: Environment):
+    """Caller ensure defining all special forms before call."""
+    for k, v in SPECIALFORM_TABLE.items():
+        bind_to_env.bind_syntax(k, v)
+
+
 class _SpecialForm(Applicable):
     def __init__(self, name: str, fn):
         self.name = name
@@ -37,7 +43,7 @@ def _ensure_args(min: int, max: int | None, got) -> list[DataType]:
     if isinstance(got, list):
         lst = got
     else:
-        lst = to_python_list(ensure_list(got, nullable=True))
+        lst = list_to_python_list(ensure_list(got, nullable=True))
     if len(lst) < min:
         raise ArityError(min, len(lst))
     if max is not None and len(lst) > max:
@@ -96,20 +102,19 @@ class _UninitGuardEnv(Environment):
         return b
 
 
-def load_special_forms(bind_to_env: Environment):
-    @special_form("define")
-    def _sf_define(env: Environment, ops: list[DataType]) -> Unspecified:
-        _ensure_args(2, None, ops)
-        sign = ops[0]
-        if isinstance(sign, Pair):
-            name = Symbol.ensure_symbol(sign.fst).name
-            val = _sf_lambda(env, [sign.snd] + ops[1:])
-        else:
-            _ensure_args(2, 2, ops)
-            name = Symbol.ensure_symbol(sign).name
-            val = scheme_evaluate(env, ops[1])
-        env.bind_value(name, val)
-        return Unspecified()
+@special_form("define")
+def _sf_define(env: Environment, ops: list[DataType]) -> Unspecified:
+    _ensure_args(2, None, ops)
+    sign = ops[0]
+    if isinstance(sign, Pair):
+        name = Symbol.ensure_symbol(sign.fst).name
+        val = _sf_lambda(env, [sign.snd] + ops[1:])
+    else:
+        _ensure_args(2, 2, ops)
+        name = Symbol.ensure_symbol(sign).name
+        val = scheme_evaluate(env, ops[1])
+    env.bind_value(name, val)
+    return Unspecified()
 
     @special_form("lambda")
     def _sf_lambda(env: Environment, ops: list[DataType]) -> _LambdaProcedure:
@@ -119,166 +124,166 @@ def load_special_forms(bind_to_env: Environment):
 
         return _LambdaProcedure(ops[0], cast(Pair, make_list(ops[1:])), env)
 
-    @special_form("quote")
-    def _sf_quote(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(1, 1, ops)
-        return ops[0]
+@special_form("quote")
+def _sf_quote(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(1, 1, ops)
+    return ops[0]
 
-    @special_form("set!")
-    def _sf_sete(env: Environment, ops: list[DataType]) -> Unspecified:
-        _ensure_args(2, 2, ops)
-        var = Symbol.ensure_symbol(ops[0])
-        bind_env = Environment.where(env, var.name)
-        if bind_env is None:
-            raise UnknownIdentifier(var.name)
-        val = scheme_evaluate(env, ops[1])
-        bind_env.bind_value(var.name, val)
-        return Unspecified()
+@special_form("set!")
+def _sf_sete(env: Environment, ops: list[DataType]) -> Unspecified:
+    _ensure_args(2, 2, ops)
+    var = Symbol.ensure_symbol(ops[0])
+    bind_env = Environment.where(env, var.name)
+    if bind_env is None:
+        raise UnknownIdentifier(var.name)
+    val = scheme_evaluate(env, ops[1])
+    bind_env.bind_value(var.name, val)
+    return Unspecified()
 
-    @special_form("if")
-    def _sf_if(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(2, 3, ops)
-        if Boolean.predicate(scheme_evaluate(env, ops[0])):
-            return scheme_evaluate(env, ops[1])
+@special_form("if")
+def _sf_if(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(2, 3, ops)
+    if Boolean.predicate(scheme_evaluate(env, ops[0])):
+        return scheme_evaluate(env, ops[1])
+    else:
+        if not ops[2:]:
+            return Unspecified()
+        return scheme_evaluate(env, ops[2])
+
+@special_form("cond")
+def _sf_cond(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(1, None, ops)
+    place = 0
+    for place, clause in enumerate(ops):
+        clause = list_to_python_list(ensure_list(clause, nullable=False))
+        test_expr = clause[0]
+        is_else = False
+        if place == len(ops) - 1 and _is_aux_keyword(env, clause[0], "else"):
+            is_else = True
+            test_res = Boolean(True)
         else:
-            if not ops[2:]:
-                return Unspecified()
-            return scheme_evaluate(env, ops[2])
+            test_res = scheme_evaluate(env, test_expr)
+        if is_else or Boolean.predicate(test_res):
+            execute_exprs = clause[1:]
+            if is_else and not execute_exprs:
+                raise BadSpecialForm("else clause is empty")
+            if not is_else and len(execute_exprs) == 2:
+                if _is_aux_keyword(env, execute_exprs[0], "=>"):
+                    return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
+            return scheme_evaluate_seq(env, execute_exprs, test_res)
+    return Unspecified()
 
-    @special_form("cond")
-    def _sf_cond(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(1, None, ops)
-        place = 0
-        for place, clause in enumerate(ops):
-            clause = to_python_list(ensure_list(clause, nullable=False))
-            test_expr = clause[0]
-            is_else = False
-            if place == len(ops) - 1 and _is_aux_keyword(env, clause[0], "else"):
-                is_else = True
-                test_res = Boolean(True)
-            else:
-                test_res = scheme_evaluate(env, test_expr)
-            if is_else or Boolean.predicate(test_res):
-                execute_exprs = clause[1:]
-                if is_else and not execute_exprs:
-                    raise BadSpecialForm("else clause is empty")
-                if not is_else and len(execute_exprs) == 2:
-                    if _is_aux_keyword(env, execute_exprs[0], "=>"):
-                        return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
-                return scheme_evaluate_seq(env, execute_exprs, test_res)
-        return Unspecified()
+@special_form("case")
+def _sf_case(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(2, None, ops)
+    key_expr = ops[0]
+    clauses = ops[1:]
+    key = scheme_evaluate(env, key_expr)
+    seen_data: dict[tuple, DataType] = {}
+    else_exprs = None
+    for i, clause in enumerate(clauses):
+        clause = cast(Pair, ensure_list(clause, nullable=False))
+        datum_exprs, exprs = clause.fst, clause.snd
+        if i == len(clauses) - 1 and _is_aux_keyword(env, datum_exprs, "else"):
+            else_exprs = exprs
+            continue
+        datum_list = list_to_python_list(ensure_list(datum_exprs, nullable=True))
+        for datum in datum_list:
+            key_datum = scheme_eqv_key(datum)
+            if key_datum in seen_data:
+                raise BadSpecialForm("duplicate datum")
+            seen_data[key_datum] = exprs
+    key_val = scheme_eqv_key(key)
+    if key_val in seen_data:
+        execute_exprs = list_to_python_list(ensure_list(seen_data[key_val], nullable=False))
+        return scheme_evaluate_seq(env, execute_exprs)
+    elif else_exprs is not None:
+        execute_exprs = list_to_python_list(ensure_list(else_exprs, nullable=False))
+        return scheme_evaluate_seq(env, execute_exprs)
+    return Unspecified()
 
-    @special_form("case")
-    def _sf_case(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(2, None, ops)
-        key_expr = ops[0]
-        clauses = ops[1:]
-        key = scheme_evaluate(env, key_expr)
-        seen_data: dict[tuple, DataType] = {}
-        else_exprs = None
-        for i, clause in enumerate(clauses):
-            clause = cast(Pair, ensure_list(clause, nullable=False))
-            datum_exprs, exprs = clause.fst, clause.snd
-            if i == len(clauses) - 1 and _is_aux_keyword(env, datum_exprs, "else"):
-                else_exprs = exprs
-                continue
-            datum_list = to_python_list(ensure_list(datum_exprs, nullable=True))
-            for datum in datum_list:
-                key_datum = scheme_eqv_key(datum)
-                if key_datum in seen_data:
-                    raise BadSpecialForm("duplicate datum")
-                seen_data[key_datum] = exprs
-        key_val = scheme_eqv_key(key)
-        if key_val in seen_data:
-            execute_exprs = to_python_list(ensure_list(seen_data[key_val], nullable=False))
-            return scheme_evaluate_seq(env, execute_exprs)
-        elif else_exprs is not None:
-            execute_exprs = to_python_list(ensure_list(else_exprs, nullable=False))
-            return scheme_evaluate_seq(env, execute_exprs)
-        return Unspecified()
+@special_form("and")
+def _sf_and(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(0, None, ops)
+    if not ops:
+        return Boolean(True)
+    for e in ops[:-1]:
+        res = scheme_evaluate(env, e)
+        if not Boolean.predicate(res):
+            return res
+    return scheme_evaluate(env, ops[-1])
 
-    @special_form("and")
-    def _sf_and(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(0, None, ops)
-        if not ops:
-            return Boolean(True)
-        for e in ops[:-1]:
-            res = scheme_evaluate(env, e)
-            if not Boolean.predicate(res):
-                return res
-        return scheme_evaluate(env, ops[-1])
+@special_form("or")
+def _sf_or(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(0, None, ops)
+    if not ops:
+        return Boolean(False)
+    for e in ops[:-1]:
+        res = scheme_evaluate(env, e)
+        if Boolean.predicate(res):
+            return res
+    return scheme_evaluate(env, ops[-1])
 
-    @special_form("or")
-    def _sf_or(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(0, None, ops)
-        if not ops:
-            return Boolean(False)
-        for e in ops[:-1]:
-            res = scheme_evaluate(env, e)
-            if Boolean.predicate(res):
-                return res
-        return scheme_evaluate(env, ops[-1])
+@special_form("let")
+def _sf_let(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(2, None, ops)
+    bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
+    body = ops[1:]
+    new_env = Environment(env)
+    seen_name = set()
+    for binding_raw in bindings:
+        binding = _ensure_args(2, 2, binding_raw)
+        symbol = Symbol.ensure_symbol(binding[0])
+        if symbol.name in seen_name:
+            raise BadSpecialForm("duplicate binding")
+        seen_name.add(symbol.name)
+        new_env.bind_value(symbol.name, scheme_evaluate(env, binding[1]))
+    return scheme_evaluate_seq(new_env, body)
 
-    @special_form("let")
-    def _sf_let(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(2, None, ops)
-        bindings = to_python_list(ensure_list(ops[0], nullable=True))
-        body = ops[1:]
-        new_env = Environment(env)
-        seen_name = set()
+@special_form("let*")
+def _sf_letS(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(2, None, ops)
+    bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
+    body = ops[1:]
+    cur_env = env
+    if not bindings:
+        cur_env = Environment(env)
+    else:
         for binding_raw in bindings:
             binding = _ensure_args(2, 2, binding_raw)
             symbol = Symbol.ensure_symbol(binding[0])
-            if symbol.name in seen_name:
-                raise BadSpecialForm("duplicate binding")
-            seen_name.add(symbol.name)
-            new_env.bind_value(symbol.name, scheme_evaluate(env, binding[1]))
-        return scheme_evaluate_seq(new_env, body)
+            cur_env = Environment(cur_env)
+            cur_env.bind_value(symbol.name, scheme_evaluate(cur_env, binding[1]))
+    return scheme_evaluate_seq(cur_env, body)
 
-    @special_form("let*")
-    def _sf_letS(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(2, None, ops)
-        bindings = to_python_list(ensure_list(ops[0], nullable=True))
-        body = ops[1:]
-        cur_env = env
-        if not bindings:
-            cur_env = Environment(env)
-        else:
-            for binding_raw in bindings:
-                binding = _ensure_args(2, 2, binding_raw)
-                symbol = Symbol.ensure_symbol(binding[0])
-                cur_env = Environment(cur_env)
-                cur_env.bind_value(symbol.name, scheme_evaluate(cur_env, binding[1]))
-        return scheme_evaluate_seq(cur_env, body)
+@special_form("letrec")
+def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType:
+    _ensure_args(2, None, ops)
+    body = ops[1:]
+    new_env = _UninitGuardEnv(env)
+    seen_name = set()
+    evaluated_binding: list[tuple[str, DataType]] = []
+    bindings = [_ensure_args(2, 2, b) for b in list_to_python_list(ensure_list(ops[0], nullable=True))]
 
-    @special_form("letrec")
-    def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType:
-        _ensure_args(2, None, ops)
-        body = ops[1:]
-        new_env = _UninitGuardEnv(env)
-        seen_name = set()
-        evaluated_binding: list[tuple[str, DataType]] = []
-        bindings = [_ensure_args(2, 2, b) for b in to_python_list(ensure_list(ops[0], nullable=True))]
+    for binding in bindings:
+        symbol = Symbol.ensure_symbol(binding[0])
+        if symbol.name in seen_name:
+            raise BadSpecialForm("duplicate binding") 
+        seen_name.add(symbol.name)
+        new_env.bind_value(symbol.name, _Uninitialized())
+    for binding in bindings:
+        symbol = Symbol.ensure_symbol(binding[0])
+        try:
+            evaluated_binding.append((symbol.name, scheme_evaluate(new_env, binding[1])))
+        except _EvaluateUninitialized:
+            raise BadSpecialForm("binding with an uninitialized variable") 
+    for n, v in evaluated_binding:
+        new_env.bind_value(n, v)
+    return scheme_evaluate_seq(new_env, body)
 
-        for binding in bindings:
-            symbol = Symbol.ensure_symbol(binding[0])
-            if symbol.name in seen_name:
-                raise BadSpecialForm("duplicate binding") 
-            seen_name.add(symbol.name)
-            new_env.bind_value(symbol.name, _Uninitialized())
-        for binding in bindings:
-            symbol = Symbol.ensure_symbol(binding[0])
-            try:
-                evaluated_binding.append((symbol.name, scheme_evaluate(new_env, binding[1])))
-            except _EvaluateUninitialized:
-                raise BadSpecialForm("binding with an uninitialized variable") 
-        for n, v in evaluated_binding:
-            new_env.bind_value(n, v)
-        return scheme_evaluate_seq(new_env, body)
-
-    @special_form("begin")
-    def _sf_begin(env: Environment, ops: list[DataType]) -> DataType:
-        return scheme_evaluate_seq(env, _ensure_args(1, None, ops))
+@special_form("begin")
+def _sf_begin(env: Environment, ops: list[DataType]) -> DataType:
+    return scheme_evaluate_seq(env, _ensure_args(1, None, ops))
 
     # @special_form("quasiquote")
     # def _sf_quasiquote(env: Environment, ops: list[DataType]) -> Value:
