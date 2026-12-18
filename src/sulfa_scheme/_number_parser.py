@@ -1,5 +1,6 @@
 from .datatypes.number import Number
 from fractions import Fraction
+import re
 
 
 _RADIX_DIGITS = {
@@ -77,6 +78,17 @@ def _parse_complex(s: str, radix: int=10, exactness: bool | None=None) -> Number
     return Number(real, imag * imag_sign)
 
 
+_DECIMAL = (
+    r"(?P<main>"
+        r"(?:[0-9]+#+\.#*)|"
+        r"(?:[0-9]+\.[0-9]*#*)|"
+        r"(?:\.[0-9]+#*)|"
+        r"(?:[0-9]+#*)"
+    r")"
+    r"(?P<suffix>[esfdl][\+\-]?[0-9]+)?"
+)
+_DECIMAL_RE = re.compile(_DECIMAL, re.IGNORECASE)
+
 def _scan_real(s: str, *, radix: int, unsigned: bool, exactness: bool | None) -> tuple[Fraction | float | None, str]:
     """scan a real number. return a scanned value and the rest string"""
     digits = set(_RADIX_DIGITS[radix])
@@ -92,11 +104,29 @@ def _scan_real(s: str, *, radix: int, unsigned: bool, exactness: bool | None) ->
             prefix = "-"
             i += 1
 
+    if radix == 10:
+        match = _DECIMAL_RE.match(s, i)
+        if match is not None:
+            main = match.group("main")
+            suf = match.group("suffix")
+            if '.' in main or '#' in main or suf is not None:
+                norm_suf = ""
+                if suf is not None:
+                    norm_suf = "e" + suf[1:].lower()
+                norm = (prefix + main + norm_suf).replace("#", "0")
+
+                if exactness is True:
+                    value = Fraction(norm)
+                else:
+                    value = float(norm)
+
+                return value, s[match.end():]
+
     numerator = None
     denominator = None
     while i < len(s):
         char = s[i]
-        if char in digits: # TODO or char == "#" and radix == 10:
+        if char in digits:
             if numerator is None:
                 uinteger += char
             else:
@@ -108,9 +138,6 @@ def _scan_real(s: str, *, radix: int, unsigned: bool, exactness: bool | None) ->
                 denominator = ""
             else:
                 return None, s[i:]
-        elif radix == 10:
-            # TODO: decimal
-            break
         else:
             break
         i += 1
