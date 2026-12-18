@@ -1,5 +1,6 @@
-from . import SelfEvaluating
+from . import DataType, SelfEvaluating
 from ..streams import InputStream, OutputStream
+from ..exception import TypeMismatch
 
 
 class EofObject(SelfEvaluating):
@@ -27,6 +28,12 @@ class InputPort(SelfEvaluating):
     def render(self) -> str:
         return "#<input-port>"
 
+    @staticmethod
+    def ensure_input(val: DataType) -> InputPort:
+        if not isinstance(val, InputPort):
+            raise TypeMismatch("input port", val)
+        return val
+
 
 class OutputPort(SelfEvaluating):
     TYPENAME = "port"
@@ -36,3 +43,9 @@ class OutputPort(SelfEvaluating):
 
     def render(self) -> str:
         return "#<output-port>"
+
+    @staticmethod
+    def ensure_output(val: DataType) -> OutputPort:
+        if not isinstance(val, OutputPort):
+            raise TypeMismatch("output port", val)
+        return val

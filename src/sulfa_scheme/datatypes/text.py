@@ -65,6 +65,9 @@ class Character(SelfEvaluating):
             char = "newline"
         return f"#\\{char}"
 
+    def display(self) -> str:
+        return self.val
+
     def __hash__(self):
         return hash(self.val)
 
@@ -137,6 +140,9 @@ class String(SelfEvaluating):
             return "#<include-uninitialized>"
         content = self.content()
         return f"\"{content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+
+    def display(self) -> str:
+        return self.content()
 
     def __hash__(self):
         return hash(tuple(self.stored))

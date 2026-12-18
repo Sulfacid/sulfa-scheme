@@ -1,7 +1,24 @@
-from .exception import SchemeError
+from .exception import FileError
 
 
 import sys
+import os
+
+
+def _stdin_char_ready():
+    if os.name == 'posix':
+        import select
+        try:
+            r, _, _ = select.select([sys.stdin], [], [], 0)
+            return bool(r)
+        except (OSError, ValueError, TypeError):
+            return True
+    else:
+        try:
+            import msvcrt
+            return msvcrt.kbhit()
+        except (ImportError, OSError):
+            return True
 
 
 class InputStream:
@@ -16,6 +33,9 @@ class InputStream:
 
     def close(self) -> None:
         pass
+
+    def ready(self) -> bool:
+        raise NotImplementedError
 
 
 class OutputStream:
@@ -46,6 +66,9 @@ class StringInputStream(InputStream):
             return None
         return self._text[self._pos]
 
+    def ready(self) -> bool:
+        return True
+
 
 class StringOutputStream(OutputStream):
     def __init__(self):
@@ -60,7 +83,10 @@ class StringOutputStream(OutputStream):
 
 class FileInputStream(InputStream):
     def __init__(self, filename: str):
-        self._file = open(filename, "r", encoding="utf-8")
+        try:
+            self._file = open(filename, "r", encoding="utf-8")
+        except (OSError, ValueError) as e:
+            raise FileError(filename, str(e)) from e
 
     def __del__(self):
         try:
@@ -73,7 +99,7 @@ class FileInputStream(InputStream):
 
     def _ensure_not_closed(self) -> None:
         if self._file.closed:
-            raise SchemeError("stream is closed")
+            raise FileError(self._file.name, "stream has been closed")
 
     def read_char(self) -> str | None:
         self._ensure_not_closed()
@@ -87,10 +113,16 @@ class FileInputStream(InputStream):
         self._file.seek(pos)
         return ch if ch != "" else None
 
+    def ready(self) -> bool:
+        return True
+
 
 class FileOutputStream(OutputStream):
     def __init__(self, filename: str):
-        self._file = open(filename, "w", encoding="utf-8")
+        try:
+            self._file = open(filename, "w", encoding="utf-8")
+        except (OSError, ValueError) as e:
+            raise FileError(filename, str(e)) from e
 
     def __del__(self):
         try:
@@ -103,7 +135,7 @@ class FileOutputStream(OutputStream):
 
     def _ensure_not_closed(self) -> None:
         if self._file.closed:
-            raise SchemeError("stream is closed")
+            raise FileError(self._file.name, "stream has been closed")
 
     def write_str(self, content: str) -> None:
         self._ensure_not_closed()
@@ -130,6 +162,11 @@ class StdInputStream(InputStream):
             ch = sys.stdin.read(1)
             self._peeked = ch if ch != "" else None
         return self._peeked
+
+    def ready(self) -> bool:
+        if self._peeked is not None:
+            return True
+        return _stdin_char_ready()
 
 
 class StdOutputStream(OutputStream):

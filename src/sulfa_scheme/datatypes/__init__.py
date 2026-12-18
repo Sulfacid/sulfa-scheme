@@ -11,6 +11,9 @@ class DataType:
     def _render_with(self, visited: set) -> str:
         return self.render()
 
+    def display(self) -> str:
+        return self.render()
+
     def evaluate(self, env: Environment) -> DataType:
         raise NotImplementedError
 
@@ -85,6 +88,10 @@ def scheme_evaluate(env: Environment, val: DataType) -> DataType:
 
 def scheme_render(val: DataType) -> str:
     return val.render()
+
+
+def scheme_display(val: DataType) -> str:
+    return val.display()
 
 
 def scheme_apply(env: Environment, procedure: DataType, args: list[DataType]) -> DataType:

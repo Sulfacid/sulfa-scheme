@@ -100,3 +100,8 @@ class OutOfRange(EvaluaterError):
 class VectorEvaluate(EvaluaterError):
     def __init__(self, val: datatypes.DataType):
         super().__init__(f"vector is not evaluate-able, use '{val.render()}")
+
+
+class FileError(EvaluaterError):
+    def __init__(self, filename: str, msg: str):
+        super().__init__(f"{msg}: `{filename}`")
