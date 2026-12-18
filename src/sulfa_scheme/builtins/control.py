@@ -1,0 +1,55 @@
+from . import builtin_proc
+from ..datatypes import DataType, Unspecified, scheme_apply, scheme_evaluate
+from ..datatypes.boolean import Boolean
+from ..datatypes.applicable import Procedure
+from ..datatypes.container import list_to_python_list, ensure_list, make_list
+from ..exception import ArityError
+
+
+import sys
+
+
+@builtin_proc("exit", 0, 0)
+def _builtin_exit(env) -> Unspecified:
+    sys.exit(0)
+    return Unspecified()
+
+@builtin_proc("procedure?", 1, 1)
+def _builtin_is_procedure(env, op) -> Boolean:
+    return Boolean(isinstance(op, Procedure))
+
+@builtin_proc("apply", 2, None)
+def _builtin_apply(env, *ops) -> DataType:
+    proc = ops[0]
+    args = list(ops[1:-1]) + list_to_python_list(ensure_list(ops[-1], nullable=True))
+    return scheme_apply(env, proc, args)
+
+@builtin_proc("eval", 1, 1)
+def _builtin_eval(env, op) -> DataType:
+    return scheme_evaluate(env, op)
+
+@builtin_proc("map", 2, None)
+def _builtin_map(env, proc, *ops) -> DataType:
+    ops = [list_to_python_list(ensure_list(op, nullable=True)) for op in ops]
+    num = len(ops[0])
+    for op in ops:
+        if len(op) != num:
+            raise ArityError(num, len(op))
+    return make_list(list(
+            map(
+                lambda args: scheme_apply(env, proc, list(args)),
+                zip(*ops)
+            )
+        )
+    )
+
+@builtin_proc("for-each", 2, None)
+def _builtin_foreach(env, proc, *ops) -> Unspecified:
+    ops = [list_to_python_list(ensure_list(op, nullable=True)) for op in ops]
+    num = len(ops[0])
+    for op in ops:
+        if len(op) != num:
+            raise ArityError(num, len(op))
+    for args in zip(*ops):
+        scheme_apply(env, proc, list(args))
+    return Unspecified()

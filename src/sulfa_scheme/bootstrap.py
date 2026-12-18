@@ -1,5 +1,5 @@
 from .environment import Environment
-from .scheme_builtins import load_builtins
+from .builtins import load_builtins
 from .special_forms import load_special_forms
 
 
