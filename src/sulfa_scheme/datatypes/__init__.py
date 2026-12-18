@@ -26,7 +26,7 @@ class DataType:
     def equal(self, other: DataType) -> bool:
         return self._do_equal(other, set())
 
-    def _do_equal(self, other: DataType, seen: set) -> bool:
+    def _do_equal(self, other: DataType, seen: set[tuple[int, int]]) -> bool:
         return self is other
 
     def call(self, env: Environment, operands: list[DataType]) -> DataType:

@@ -28,3 +28,8 @@ class Boolean(SelfEvaluating):
 
     def eqv_key(self):
         return ("bool", self.val)
+
+    def _do_equal(self, other, seen):
+        if not isinstance(other, Boolean):
+            return False
+        return self.eqv_key() == other.eqv_key()

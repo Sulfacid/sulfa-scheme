@@ -1,5 +1,5 @@
 from .environment import Environment
-from .datatypes import DataType, Unspecified, scheme_eqv, scheme_eq, scheme_apply
+from .datatypes import DataType, Unspecified, scheme_apply, scheme_eqv, scheme_eq, scheme_equal
 from .datatypes.number import Number
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol, Character, String
@@ -58,6 +58,10 @@ def load_builtins(bind_to_env: Environment):
     @builtin_proc("eq?", 2, 2)
     def _builtin_eq(env, op1, op2) -> Boolean:
         return Boolean(scheme_eq(op1, op2))
+
+    @builtin_proc("equal?", 2, 2)
+    def _builtin_equal(env, op1, op2) -> Boolean:
+        return Boolean(scheme_equal(op1, op2))
 
 
     # ======== Number ========

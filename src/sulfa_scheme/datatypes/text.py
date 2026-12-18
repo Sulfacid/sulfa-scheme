@@ -46,6 +46,11 @@ class Symbol(DataType):
             return NotImplemented
         return self.name == other.name
 
+    def _do_equal(self, other, seen):
+        if not isinstance(other, Symbol):
+            return False
+        return self.eqv_key() == other.eqv_key()
+
 
 class Character(SelfEvaluating):
     def __init__(self, val: str):
@@ -114,6 +119,11 @@ class Character(SelfEvaluating):
 
     def eqv_key(self):
         return ("character", self.val)
+
+    def _do_equal(self, other, seen):
+        if not isinstance(other, Character):
+            return False
+        return self.eqv_key() == other.eqv_key()
 
 
 class String(SelfEvaluating):
@@ -216,6 +226,18 @@ class String(SelfEvaluating):
 
     def eqv_key(self):
         return ("string", id(self))
+
+    def _do_equal(self, other, seen):
+        if not isinstance(other, String):
+            return False
+        if len(self) != len(other):
+            return False
+        for k in range(len(self)):
+            c1 = self.ref(k).val
+            c2 = other.ref(k).val
+            if c1 != c2:
+                return False
+        return True
 
 
 def _simple_upper(c: str) -> str:

@@ -221,6 +221,11 @@ class Number(SelfEvaluating):
         res = _simplest_rational(xr - yr, xr + yr)
         return Number(res if res_exact else float(res))
 
+    def _do_equal(self, other, seen):
+        if not isinstance(other, Number):
+            return False
+        return self.eqv_key() == other.eqv_key()
+
 
 def _simplest_rational(lo: Fraction, hi: Fraction) -> Fraction:
     if lo > hi:

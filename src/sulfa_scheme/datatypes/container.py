@@ -59,6 +59,22 @@ class Pair(DataType):
     def eqv_key(self):
         return ("pair", id(self))
 
+    def _do_equal(self, other, seen):
+        if not isinstance(other, Pair):
+            return False
+        a, b = self, other
+        while isinstance(a, Pair) and isinstance(b, Pair):
+            if a is b:
+                return True
+            key = (id(a), id(b))
+            if key in seen:
+                return True
+            seen.add(key)
+            if not a.fst._do_equal(b.fst, seen):
+                return False
+            a, b = a.snd, b.snd
+        return a._do_equal(b, seen)
+
 
 class Nil(SelfEvaluating):
     TYPENAME = "nil"
@@ -193,3 +209,21 @@ class Vector(DataType):
             raise Immutable(self)
         for i in range(len(self.stored)):
             self.stored[i] = val
+
+    def _do_equal(self, other, seen):
+        if not isinstance(other, Vector):
+            return False
+        if self is other:
+            return True
+        if len(self) != len(other):
+            return False
+        key = (id(self), id(other))
+        if key in seen:
+            return True
+        seen.add(key)
+        for k in range(len(self)):
+            x = self.ref(k)
+            y = other.ref(k)
+            if not x._do_equal(y, seen):
+                return False
+        return True
