@@ -1,5 +1,5 @@
 from .environment import Environment
-from .datatypes import DataType, Unspecified, eqv_key
+from .datatypes import DataType, Unspecified, scheme_eqv_key
 from .datatypes import scheme_evaluate, scheme_evaluate_seq
 from .datatypes.container import to_python_list, ensure_list, Pair, Nil, make_list
 from .datatypes.boolean import Boolean
@@ -19,10 +19,10 @@ class _SpecialForm(Applicable):
         self.name = name
         self.fn = fn
 
-    def _call(self, env, operands) -> DataType:
+    def call(self, env, operands) -> DataType:
         return self.fn(env, operands)
 
-    def _evaluate(self, env):
+    def evaluate(self, env):
         assert False
 
 
@@ -54,14 +54,14 @@ def _is_aux_keyword(env: Environment, val: DataType, name: str) -> bool:
 
 
 class _LambdaProcedure(Procedure):
-    def _render(self):
+    def render(self):
         if self.parameters and self.param_rest:
             params = f"({' '.join(self.parameters)} . {self.param_rest})"
         elif self.param_rest:
             params = self.param_rest
         else:
             params = f"({' '.join(self.parameters)})"
-        return f"(lambda {params} {self.body._render()[1:-1]})"
+        return f"(lambda {params} {self.body.render()[1:-1]})"
 
 
 class _EvaluateUninitialized(Exception):
@@ -81,10 +81,10 @@ class _Uninitialized(DataType):
             return
         self._initialized = True
 
-    def _render(self) -> str:
+    def render(self) -> str:
         return ""
     
-    def _evaluate(self, env) -> DataType:
+    def evaluate(self, env) -> DataType:
         raise _EvaluateUninitialized
 
 
@@ -184,11 +184,11 @@ def load_special_forms(bind_to_env: Environment):
                 continue
             datum_list = to_python_list(ensure_list(datum_exprs, nullable=True))
             for datum in datum_list:
-                key_datum = eqv_key(datum)
+                key_datum = scheme_eqv_key(datum)
                 if key_datum in seen_data:
                     raise BadSpecialForm("duplicate datum")
                 seen_data[key_datum] = exprs
-        key_val = eqv_key(key)
+        key_val = scheme_eqv_key(key)
         if key_val in seen_data:
             execute_exprs = to_python_list(ensure_list(seen_data[key_val], nullable=False))
             return scheme_evaluate_seq(env, execute_exprs)

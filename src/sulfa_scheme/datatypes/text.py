@@ -11,10 +11,10 @@ class Symbol(DataType):
     def __init__(self, name: str):
         self.name: str = name
 
-    def _render(self):
+    def render(self):
         return self.name
 
-    def _evaluate(self, env):
+    def evaluate(self, env):
         b = env.lookup(self.name)
         if b is None or b.kind != "value":
             raise UnknownIdentifier(self.name)
@@ -29,10 +29,10 @@ class Symbol(DataType):
     def __hash__(self):
         return hash(self.name)
 
-    def _eqv_key(self) -> tuple:
+    def eqv_key(self) -> tuple:
         return ("symbol", self.name)
 
-    def _eq_key(self) -> tuple:
+    def eq_key(self) -> tuple:
         return ("symbol", self.name)
 
     @staticmethod
@@ -52,7 +52,7 @@ class Character(SelfEvaluating):
         assert len(val) == 1
         self.val: str = val
 
-    def _render(self) -> str:
+    def render(self) -> str:
         char = self.val
         if self.val == ' ':
             char = "space"
@@ -112,7 +112,7 @@ class Character(SelfEvaluating):
     def is_lower(self) -> bool:
         return self.val.islower()
 
-    def _eqv_key(self):
+    def eqv_key(self):
         return ("character", self.val)
 
 
@@ -122,7 +122,7 @@ class String(SelfEvaluating):
         self.stored: list[str | None] = list(content)
         self.immutable = immutable
     
-    def _render(self):
+    def render(self):
         if any(e is None for e in self.stored):
             return "#<include-uninitialized>"
         content = self.content()
@@ -214,7 +214,7 @@ class String(SelfEvaluating):
     def fold(self) -> String:
         return String(_fold_string(self.content()), immutable=self.immutable)
 
-    def _eqv_key(self):
+    def eqv_key(self):
         return ("string", id(self))
 
 

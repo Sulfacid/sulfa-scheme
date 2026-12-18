@@ -16,7 +16,7 @@ class Boolean(SelfEvaluating):
         self._initialized = True
         self.val: bool = val
 
-    def _render(self) -> str:
+    def render(self) -> str:
         return "#t" if self.val else "#f"
 
     @staticmethod
@@ -26,5 +26,5 @@ class Boolean(SelfEvaluating):
     def __hash__(self):
         return hash(self.val)
 
-    def _eqv_key(self):
+    def eqv_key(self):
         return ("bool", self.val)

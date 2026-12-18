@@ -29,12 +29,12 @@ class EvaluaterError(SchemeError):
 
 class NotCallable(EvaluaterError):
     def __init__(self, val: datatypes.DataType):
-        super().__init__(f"`{val._render()}` is not callable")
+        super().__init__(f"`{val.render()}` is not callable")
 
 
 class NonSymbol(EvaluaterError):
     def __init__(self, val: datatypes.DataType):
-        super().__init__(f"`{val._render()}` is not a symbol")
+        super().__init__(f"`{val.render()}` is not a symbol")
 
 
 class UnknownIdentifier(EvaluaterError):
@@ -45,7 +45,7 @@ class UnknownIdentifier(EvaluaterError):
 class TypeMismatch(EvaluaterError):
     def __init__(self, expected: str, got: datatypes.DataType):
         # infix = got.TYPENAME + " " if show_actual_type else ""
-        super().__init__(f"expected {expected}, but got `{got._render()}`")
+        super().__init__(f"expected {expected}, but got `{got.render()}`")
 
 
 class NumberError(SchemeError):
@@ -99,4 +99,4 @@ class OutOfRange(EvaluaterError):
 
 class VectorEvaluate(EvaluaterError):
     def __init__(self, val: datatypes.DataType):
-        super().__init__(f"vector is not evaluate-able, use '{val._render()}")
+        super().__init__(f"vector is not evaluate-able, use '{val.render()}")

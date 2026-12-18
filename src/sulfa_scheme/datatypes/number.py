@@ -33,7 +33,7 @@ class Number(SelfEvaluating):
             return f"{part.numerator}/{part.denominator}"
         return str(part)
 
-    def _render(self):
+    def render(self):
         # TODO inf and nan
         real_part = self._render_part(self.real)
         if isinstance(self.imag, Fraction) and self.imag == 0:
@@ -42,7 +42,7 @@ class Number(SelfEvaluating):
         infix = '+' if self.imag >= 0 else '-'
         return f"{real_part}{infix}{self._render_part(abs(self.imag))}i"
 
-    def _eqv_key(self) -> tuple:
+    def eqv_key(self) -> tuple:
         return ("number", self.real, self.imag, self.is_exact())
 
     def is_exact(self):

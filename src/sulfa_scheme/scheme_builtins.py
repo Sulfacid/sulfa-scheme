@@ -1,5 +1,5 @@
 from .environment import Environment
-from .datatypes import DataType, Unspecified, eqv, eq, scheme_apply
+from .datatypes import DataType, Unspecified, scheme_eqv, scheme_eq, scheme_apply
 from .datatypes.number import Number
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol, Character, String
@@ -32,14 +32,14 @@ class _BuiltinProcedure(Procedure):
         self.min_args: int = min_args
         self.max_args: int | None = max_args
 
-    def _apply(self, env, arguments: list[DataType]) -> DataType:
+    def apply(self, env, arguments: list[DataType]) -> DataType:
         if len(arguments) < self.min_args:
             raise ArityError(self.min_args, len(arguments))
         if self.max_args is not None and len(arguments) > self.max_args:
             raise ArityError(self.max_args, len(arguments))
         return self.fn(env, *arguments)
 
-    def _render(self) -> str:
+    def render(self) -> str:
         return f"#[{self.name}]"
 
 
@@ -53,11 +53,11 @@ def load_builtins(bind_to_env: Environment):
 
     @builtin_proc("eqv?", 2, 2)
     def _builtin_eqv(env, op1, op2) -> Boolean:
-        return Boolean(eqv(op1, op2))
+        return Boolean(scheme_eqv(op1, op2))
 
     @builtin_proc("eq?", 2, 2)
     def _builtin_eq(env, op1, op2) -> Boolean:
-        return Boolean(eq(op1, op2))
+        return Boolean(scheme_eq(op1, op2))
 
 
     # ======== Number ========

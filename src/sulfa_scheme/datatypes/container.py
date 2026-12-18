@@ -12,7 +12,7 @@ class Pair(DataType):
         self.snd = snd
         self.immutable = immutable
 
-    def _render(self):
+    def render(self):
         return self._render_with(set())
 
     def _render_with(self, visited: set):
@@ -34,11 +34,11 @@ class Pair(DataType):
         visited.remove(self)
         return res
 
-    def _evaluate(self, env):
+    def evaluate(self, env):
         ensure_list(self, nullable=True)
         assert isinstance(self.snd, (Nil, Pair))
         operator = self.fst._evaluate_operator(env)
-        return operator._call(env, to_python_list(self.snd))
+        return operator.call(env, to_python_list(self.snd))
 
     @staticmethod
     def ensure_pair(val: DataType) -> Pair:
@@ -56,7 +56,7 @@ class Pair(DataType):
             raise Immutable(self)
         self.snd = val
 
-    def _eqv_key(self):
+    def eqv_key(self):
         return ("pair", id(self))
 
 
@@ -74,10 +74,10 @@ class Nil(SelfEvaluating):
             return
         self._initialized = True
 
-    def _render(self):
+    def render(self):
         return "()"
 
-    def _eqv_key(self):
+    def eqv_key(self):
         return ("nil",)
 
 
@@ -134,7 +134,7 @@ class Vector(DataType):
         self.stored: list[DataType | None] = vector
         self.immutable = immutable
 
-    def _render(self) -> str:
+    def render(self) -> str:
         return self._render_with(set())
 
     def _render_with(self, visited: set) -> str:
@@ -150,7 +150,7 @@ class Vector(DataType):
         visited.remove(self)
         return f"#({' '.join(rendered)})"
 
-    def _evaluate(self, env) -> DataType:
+    def evaluate(self, env) -> DataType:
         raise VectorEvaluate(self)
 
     @classmethod
@@ -185,7 +185,7 @@ class Vector(DataType):
             raise TypeMismatch("vector", val)
         return val
 
-    def _eqv_key(self) -> tuple:
+    def eqv_key(self) -> tuple:
         return ("vector", id(self))
 
     def fill(self, val: DataType):

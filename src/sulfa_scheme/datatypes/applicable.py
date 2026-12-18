@@ -1,4 +1,4 @@
-from . import DataType, SelfEvaluating, evaluate_seq
+from . import DataType, SelfEvaluating, scheme_evaluate_seq
 from .text import Symbol
 from .container import Pair, Nil, make_list, to_python_list
 from ..environment import Environment
@@ -6,7 +6,7 @@ from ..exception import InvalidSignature, ArityError
 
 
 class Applicable(SelfEvaluating):
-    def _call(self, env, operands):
+    def call(self, env, operands):
         raise NotImplementedError
 
 
@@ -37,11 +37,11 @@ class Procedure(Applicable):
         self.body: Pair = body
         self.parent_env: Environment = parent_env
 
-    def _call(self, env, operands):
-        args = [op._evaluate(env) for op in operands]
-        return self._apply(env, args)
+    def call(self, env, operands):
+        args = [op.evaluate(env) for op in operands]
+        return self.apply(env, args)
 
-    def _apply(self, env, arguments):
+    def apply(self, env, arguments):
         new_env = Environment(self.parent_env)
         if len(self.parameters) > len(arguments) or \
             self.param_rest is None and len(self.parameters) < len(arguments):
@@ -53,7 +53,7 @@ class Procedure(Applicable):
         if self.param_rest is not None:
             new_env.bind_value(self.param_rest, make_list(arguments[len(self.parameters):]))
         
-        return evaluate_seq(new_env, to_python_list(self.body))
+        return scheme_evaluate_seq(new_env, to_python_list(self.body))
 
-    def _eqv_key(self):
+    def eqv_key(self):
         return ("procedure", id(self))

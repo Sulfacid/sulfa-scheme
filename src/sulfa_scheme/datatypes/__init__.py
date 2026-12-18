@@ -5,33 +5,39 @@ from ..exception import NotCallable
 class DataType:
     TYPENAME: str = ""
 
-    def _render(self) -> str:
+    def render(self) -> str:
         raise NotImplementedError
 
     def _render_with(self, visited: set) -> str:
-        return self._render()
+        return self.render()
 
-    def _evaluate(self, env: Environment) -> DataType:
+    def evaluate(self, env: Environment) -> DataType:
         raise NotImplementedError
 
     def _evaluate_operator(self, env: Environment) -> DataType:
-        return self._evaluate(env)
+        return self.evaluate(env)
 
-    def _eqv_key(self) -> tuple:
+    def eqv_key(self) -> tuple:
         return ("obj", id(self))
 
-    def _eq_key(self):
+    def eq_key(self) -> tuple:
         return ("obj", id(self))
 
-    def _call(self, env, operands: list[DataType]) -> DataType:
+    def equal(self, other: DataType) -> bool:
+        return self._do_equal(other, set())
+
+    def _do_equal(self, other: DataType, seen: set) -> bool:
+        return self is other
+
+    def call(self, env: Environment, operands: list[DataType]) -> DataType:
         raise NotCallable(self)
 
-    def _apply(self, env, arguments: list[DataType]) -> DataType:
+    def apply(self, env: Environment, arguments: list[DataType]) -> DataType:
         raise NotCallable(self)
 
 
 class SelfEvaluating(DataType):
-    def _evaluate(self, env):
+    def evaluate(self, env):
         return self
 
 
@@ -49,39 +55,43 @@ class Unspecified(SelfEvaluating):
             return
         self._initialized = True
 
-    def _render(self):
+    def render(self):
         return "#<unspecified>"
 
 
-def eqv_key(val: DataType) -> tuple:
-    return val._eqv_key()
+def scheme_eqv_key(val: DataType) -> tuple:
+    return val.eqv_key()
 
 
-def eqv(val1: DataType, val2: DataType) -> bool:
-    return eqv_key(val1) == eqv_key(val2)
+def scheme_eqv(val1: DataType, val2: DataType) -> bool:
+    return scheme_eqv_key(val1) == scheme_eqv_key(val2)
 
 
-def eq_key(val: DataType) -> tuple:
-    return val._eq_key()
+def scheme_eq_key(val: DataType) -> tuple:
+    return val.eq_key()
 
 
-def eq(val1: DataType, val2: DataType) -> bool:
-    return eq_key(val1) == eq_key(val2)
+def scheme_eq(val1: DataType, val2: DataType) -> bool:
+    return scheme_eq_key(val1) == scheme_eq_key(val2)
+
+
+def scheme_equal(val1: DataType, val2: DataType) -> bool:
+    return val1.equal(val2)
 
 
 def scheme_evaluate(env: Environment, val: DataType) -> DataType:
-    return val._evaluate(env)
+    return val.evaluate(env)
 
 
 def scheme_render(val: DataType) -> str:
-    return val._render()
+    return val.render()
 
 
 def scheme_apply(env: Environment, procedure: DataType, args: list[DataType]) -> DataType:
-    return procedure._apply(env, args)
+    return procedure.apply(env, args)
 
 
 def scheme_evaluate_seq(env: Environment, lst: list[DataType], empty_val: DataType=Unspecified()) -> DataType:
     if not lst:
         return empty_val
-    return [e._evaluate(env) for e in lst][-1]
+    return [e.evaluate(env) for e in lst][-1]
