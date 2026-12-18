@@ -1,3 +1,7 @@
-# Sulfa Scheme
+# Sulfa Scheme (Acidified)
 
-based on R5RS
+A scheme interpreter based on [R5RS](https://conservatory.scheme.org/schemers/Documents/Standards/R5RS/).
+
+## Differences
+
+- `(eval expr)` has not parameter `env`.

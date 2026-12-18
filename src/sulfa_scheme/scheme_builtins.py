@@ -1,5 +1,5 @@
 from .environment import Environment
-from .datatypes import DataType, Unspecified, scheme_apply, scheme_eqv, scheme_eq, scheme_equal
+from .datatypes import DataType, Unspecified, scheme_evaluate, scheme_apply, scheme_eqv, scheme_eq, scheme_equal
 from .datatypes.number import Number
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol, Character, String
@@ -675,6 +675,10 @@ def load_builtins(bind_to_env: Environment):
         proc = ops[0]
         args = ops[1:-1] + to_python_list(ensure_list(ops[-1], nullable=True))
         return scheme_apply(env, proc, args)
+
+    @builtin_proc("eval", 1, 1)
+    def _builtin_eval(env, op) -> DataType:
+        return scheme_evaluate(env, op)
 
     # TODO
 

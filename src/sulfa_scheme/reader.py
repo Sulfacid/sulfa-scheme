@@ -90,6 +90,8 @@ def _read_string(reader: Buffer) -> list[str] | None:
                 content += "\""
             elif cur == "\\":
                 content += "\\"
+            elif cur == "n":
+                content += "\n"
             else:
                 raise InvalidSyntax(f"improper escape \\{cur}")
             escape = False
