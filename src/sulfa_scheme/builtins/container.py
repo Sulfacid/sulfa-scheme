@@ -1,10 +1,10 @@
 from . import bind_builtin, builtin_proc
-from ..datatypes import DataType, Unspecified
+from ..datatypes import DataType, Unspecified, scheme_eqv, scheme_eq, scheme_equal
 from ..datatypes.boolean import Boolean
-from ..datatypes.container import Pair, Nil, make_list, ensure_list, is_list, Vector
+from ..datatypes.container import Pair, Nil, make_list, ensure_list, is_list, Vector, list_to_python_list
 from ..datatypes.convert import list2vector, vector2list
 from ..datatypes.number import Number
-from ..exception import TypeMismatch
+from ..exception import TypeMismatch, ArityError
 
 
 from itertools import product
@@ -202,3 +202,66 @@ def _builtin_list2vector(env, op) -> Vector:
 def _builtin_vector_fill(env, op1, op2) -> Unspecified:
     Vector.ensure_vector(op1).fill(op2)
     return Unspecified()
+
+@builtin_proc("memq", 2, 2)
+def _builtin_memq(env, obj, lst) -> Pair | Boolean:
+    lst = ensure_list(lst, nullable=False)
+    while not isinstance(lst, Nil):
+        lst = cast(Pair, lst)
+        if scheme_eq(obj, lst.fst):
+            return lst
+        lst = lst.snd
+    return Boolean(False)
+
+@builtin_proc("memv", 2, 2)
+def _builtin_memv(env, obj, lst) -> Pair | Boolean:
+    lst = ensure_list(lst, nullable=False)
+    while not isinstance(lst, Nil):
+        lst = cast(Pair, lst)
+        if scheme_eqv(obj, lst.fst):
+            return lst
+        lst = lst.snd
+    return Boolean(False)
+
+@builtin_proc("member", 2, 2)
+def _builtin_member(env, obj, lst) -> Pair | Boolean:
+    lst = ensure_list(lst, nullable=False)
+    while not isinstance(lst, Nil):
+        lst = cast(Pair, lst)
+        if scheme_equal(obj, lst.fst):
+            return lst
+        lst = lst.snd
+    return Boolean(False)
+
+@builtin_proc("assq", 2, 2)
+def _builtin_assq(env, obj, lst) -> Pair | Boolean:
+    lst = ensure_list(lst, nullable=False)
+    while not isinstance(lst, Nil):
+        lst = cast(Pair, lst)
+        entry = Pair.ensure_pair(lst.fst)
+        if scheme_eq(obj, entry.fst):
+            return entry
+        lst = lst.snd
+    return Boolean(False)
+
+@builtin_proc("assv", 2, 2)
+def _builtin_assv(env, obj, lst) -> Pair | Boolean:
+    lst = ensure_list(lst, nullable=False)
+    while not isinstance(lst, Nil):
+        lst = cast(Pair, lst)
+        entry = Pair.ensure_pair(lst.fst)
+        if scheme_eqv(obj, entry.fst):
+            return entry
+        lst = lst.snd
+    return Boolean(False)
+
+@builtin_proc("assoc", 2, 2)
+def _builtin_assoc(env, obj, lst) -> Pair | Boolean:
+    lst = ensure_list(lst, nullable=False)
+    while not isinstance(lst, Nil):
+        lst = cast(Pair, lst)
+        entry = Pair.ensure_pair(lst.fst)
+        if scheme_equal(obj, entry.fst):
+            return entry
+        lst = lst.snd
+    return Boolean(False)

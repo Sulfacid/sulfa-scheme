@@ -66,9 +66,16 @@ class BadSpecialForm(EvaluaterError):
 
 
 class ArityError(EvaluaterError):
-    def __init__(self, expected: int, got: int):
-        assert expected != got
-        super().__init__(f"too {'many' if expected < got else 'few'} operands") 
+    def __init__(self, expected: tuple[int, int | None], got: int, where: datatypes.DataType):
+        assert not (expected[0] <= got and (expected[1] is None or got <= expected[1]))
+        suffix = ""
+        if expected[0] == expected[1]:
+            suffix = str(expected[0])
+        elif expected[1] is None:
+            suffix = f"at least {expected[0]}"
+        else:
+            suffix = f"{expected[0]} to {expected[1]}"
+        super().__init__(f"too {'few' if got < expected[0] else 'many'} operands in {where.render()}. expected {suffix}") 
 
 
 class InvalidSignature(EvaluaterError):

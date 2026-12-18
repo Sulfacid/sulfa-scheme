@@ -38,7 +38,7 @@ class Applicable(SelfEvaluating):
         new_env = Environment(self.parent_env)
         if len(self.parameters) > len(arguments) or \
             self.param_rest is None and len(self.parameters) < len(arguments):
-            raise ArityError(len(self.parameters), len(arguments))
+            raise ArityError((len(self.parameters), len(self.parameters) if self.param_rest is None else None), len(arguments), make_list(arguments))
         
         for p, a in zip(self.parameters, arguments[:len(self.parameters)]):
             new_env.bind_value(p, a)

@@ -44,10 +44,8 @@ def _ensure_args(min: int, max: int | None, got) -> list[DataType]:
         lst = got
     else:
         lst = list_to_python_list(ensure_list(got, nullable=True))
-    if len(lst) < min:
-        raise ArityError(min, len(lst))
-    if max is not None and len(lst) > max:
-        raise ArityError(max, len(lst))
+    if len(lst) < min or (max is not None and len(lst) > max):
+        raise ArityError((min, max), len(lst), make_list(got) if isinstance(got, list) else got)
     return lst
 
 

@@ -34,7 +34,7 @@ def _builtin_map(env, proc, *ops) -> DataType:
     num = len(ops[0])
     for op in ops:
         if len(op) != num:
-            raise ArityError(num, len(op))
+            raise ArityError((num, num), len(op), make_list(op))
     return make_list(list(
             map(
                 lambda args: scheme_apply(env, proc, list(args)),
@@ -49,7 +49,7 @@ def _builtin_foreach(env, proc, *ops) -> Unspecified:
     num = len(ops[0])
     for op in ops:
         if len(op) != num:
-            raise ArityError(num, len(op))
+            raise ArityError((num, num), len(op), make_list(op))
     for args in zip(*ops):
         scheme_apply(env, proc, list(args))
     return Unspecified()
