@@ -1,7 +1,15 @@
 from .bootstrap import scheme_init
 from .reader import scheme_read
-from .datatypes import scheme_evaluate, scheme_render
+from .datatypes import DataType, Unspecified, scheme_evaluate, scheme_render
 from .exception import SchemeError, UnclosedError
+
+
+import sys
+
+
+def _shell_display(val: DataType):
+    if not isinstance(val, Unspecified):
+        print(scheme_render(val))
 
 
 def shell():
@@ -17,9 +25,12 @@ def shell():
                 else:
                     break
             for expr in exprs:
-                print(scheme_render(scheme_evaluate(global_env, expr)))
+                _shell_display(scheme_evaluate(global_env, expr))
         except SchemeError as error:
-            print("ERROR:", error)
+            print("ERROR:", error, file=sys.stderr)
+        except EOFError:
+            print()
+            break
         except KeyboardInterrupt:
             print("\nKeyboardInterrupt")
 
@@ -32,6 +43,6 @@ def run_source(filename: str):
         for expr in scheme_read(program):
             scheme_evaluate(global_env, expr)
     except SchemeError as error:
-        print("ERROR:", error)
+        print("ERROR:", error, file=sys.stderr)
     except KeyboardInterrupt:
         print("\nKeyboardInterrupt")

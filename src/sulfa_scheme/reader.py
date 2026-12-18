@@ -2,34 +2,38 @@ from .datatypes import DataType
 from .datatypes.text import Symbol, String, Character
 from .datatypes.boolean import Boolean
 from .datatypes.container import Pair, Nil, Vector, make_list_except_end
+from .datatypes.io import EofObject
 from .exception import InvalidSyntax, UnclosedError
-from .number_parser import parse_number
+from ._number_parser import parse_number
+from .streams import InputStream, StringInputStream
 
 
-from typing import Sequence
 import re
+from typing import Iterable, cast
 
 
-class Buffer:
-    def __init__(self, iterable: Sequence[str]):
-        self.iterable: Sequence[str] = iterable
-        self.cursor: int = 0
+class TokenBuffer:
+    def __init__(self, tokens: Iterable[str]):
+        self._iter = iter(tokens)
+        self._peeked: str | None = None
 
     def eof(self) -> bool:
-        return self.cursor >= len(self.iterable)
+        return self.peek() is None
 
-    def peek(self) -> str:
-        assert not self.eof()
-        return self.iterable[self.cursor]
+    def peek(self) -> str | None:
+        if self._peeked is None:
+            self._peeked = next(self._iter, None)
+        return self._peeked
 
     def next(self) -> str:
-        res = self.peek()
-        self.cursor += 1
-        return res
+        token = self.peek()
+        assert token is not None
+        self._peeked = None
+        return token
 
 
 HANDLERS = {}
-def read_rule(char_set):
+def lex_rule(char_set):
     def reg(fn):
         for char in set(char_set):
             HANDLERS[char] = fn
@@ -42,49 +46,51 @@ WHITESPACE = set(" \t\n\r")
 DELIMITER = WHITESPACE | set("()\";")
 
 
-def read_atom(reader: Buffer) -> str:
+def lex_atom(reader: InputStream) -> str:
     res = ""
-    while not reader.eof() and reader.peek() not in DELIMITER:
-        res += reader.next()
+    while not reader.eof() and reader.peek_char() not in DELIMITER:
+        res += cast(str, reader.read_char())
     return res
 
 
-def skip_whitespace(reader: Buffer) -> bool:
-    while not reader.eof() and reader.peek() in WHITESPACE:
-        reader.next()
+def skip_whitespace(reader: InputStream) -> bool:
+    while not reader.eof() and reader.peek_char() in WHITESPACE:
+        reader.read_char()
     return not reader.eof()
 
 
-@read_rule(";")
-def _read_comment(reader: Buffer) -> list[str]:
-    while not reader.eof() and reader.peek() not in LINESEPERATOR:
-        reader.next()
+@lex_rule(";")
+def _lex_comment(reader: InputStream) -> list[str]:
+    while not reader.eof() and reader.peek_char() not in LINESEPERATOR:
+        reader.read_char()
     return []
 
 
-@read_rule("()'`")
-def _read_one(reader: Buffer) -> list[str]:
-    return [reader.next()]
+@lex_rule("()'`")
+def _lex_one(reader: InputStream) -> list[str]:
+    ch = reader.read_char()
+    assert ch is not None
+    return [ch]
 
 
-@read_rule(",")
-def _read_comma(reader: Buffer) -> list[str]:
-    reader.next()
-    if not reader.eof() and reader.peek() == "@":
-        reader.next()
+@lex_rule(",")
+def _lex_comma(reader: InputStream) -> list[str]:
+    reader.read_char()
+    if not reader.eof() and reader.peek_char() == "@":
+        reader.read_char()
         return [",@"]
     return [","]
 
 
-@read_rule("\"")
-def _read_string(reader: Buffer) -> list[str] | None:
-    reader.next()
+@lex_rule("\"")
+def _lex_string(reader: InputStream) -> list[str] | None:
+    reader.read_char()
     content: str = ""
     escape: bool = False
     while True:
         if reader.eof():
             raise UnclosedError
-        cur = reader.next()
+        cur = cast(str, reader.read_char())
         if escape:
             if cur == "\"":
                 content += "\""
@@ -104,25 +110,25 @@ def _read_string(reader: Buffer) -> list[str] | None:
                 content += cur
     return [f"\"{content}\""]
 
-@read_rule("#")
-def _read_char_vector(reader: Buffer) -> list[str] | None:
-    reader.next()
+@lex_rule("#")
+def _lex_char_vector(reader: InputStream) -> list[str] | None:
+    reader.read_char()
     if reader.eof():
         return ["#"]
-    if reader.peek() == '(':
-        reader.next()
+    if reader.peek_char() == '(':
+        reader.read_char()
         return ["#("]
-    if reader.peek() == '\\':
-        reader.next()
+    if reader.peek_char() == '\\':
+        reader.read_char()
         if reader.eof():
             return ["#\\"]
-        char: str = reader.next()
+        char: str = cast(str, reader.read_char())
         if char.isalpha():
-            while not reader.eof() and reader.peek() not in DELIMITER:
-                char += reader.next()
+            while not reader.eof() and reader.peek_char() not in DELIMITER:
+                char += cast(str, reader.read_char())
         return [f"#\\{char}"]
             
-    return ["#" + read_atom(reader)]
+    return ["#" + lex_atom(reader)]
 
 
 # ====== Parser ======
@@ -183,7 +189,7 @@ def _parse_character(matched: re.Match):
 
 
 @parse_rule("(")
-def _parse_pair(parser: Buffer):
+def _parse_pair(parser: TokenBuffer):
     lst = []
     fst = None
     snd = None
@@ -217,7 +223,7 @@ def _parse_pair(parser: Buffer):
 
 
 @parse_rule("#(")
-def _parse_vector(parser: Buffer):
+def _parse_vector(parser: TokenBuffer):
     vec = []
     while True:
         if parser.eof():
@@ -230,26 +236,26 @@ def _parse_vector(parser: Buffer):
 
 
 @parse_rule("'")
-def _parse_quote(parser: Buffer):
+def _parse_quote(parser: TokenBuffer):
     return Pair(Symbol("quote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
 @parse_rule(",")
-def _parse_unquote(parser: Buffer):
+def _parse_unquote(parser: TokenBuffer):
     return Pair(Symbol("unquote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
 @parse_rule(",@")
-def _parse_unquote_slicing(parser: Buffer):
+def _parse_unquote_slicing(parser: TokenBuffer):
     return Pair(Symbol("unquote-splicing"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
 @parse_rule("`")
-def _parse_quasiquote(parser: Buffer):
+def _parse_quasiquote(parser: TokenBuffer):
     return Pair(Symbol("quasiquote"), Pair(parse_expr(parser), Nil(), immutable=True), immutable=True)
 
 
-def parse_expr(parser: Buffer) -> DataType:
+def parse_expr(parser: TokenBuffer) -> DataType:
     if parser.eof():
         raise InvalidSyntax("eof")
     token = parser.next()
@@ -266,27 +272,34 @@ def parse_expr(parser: Buffer) -> DataType:
     raise InvalidSyntax("ohno")
 
 
-# ====== API ======
-
-def tokenize(text):
-    reader = Buffer(text)
-    tokens = []
+def _iter_tokens(reader: InputStream):
     while skip_whitespace(reader):
-        char = reader.peek()
+        char = reader.peek_char()
         if char in HANDLERS:
-            tokens.extend(HANDLERS[char](reader))
+            yield from HANDLERS[char](reader)
         else:
-            tokens.append(read_atom(reader))
-    return tokens
+            yield lex_atom(reader)
 
 
-def parse_tokens(tokens: list[str]) -> list[DataType]:
-    parser = Buffer(tokens)
-    res = []
-    while not parser.eof():
-        res.append(parse_expr(parser))
-    return res
+def read_one(reader: InputStream) -> DataType:
+    parser = TokenBuffer(_iter_tokens(reader))
+    if parser.eof():
+        return EofObject()
+    return parse_expr(parser)
+
+
+def read_all(reader: InputStream) -> list[DataType]:
+    res: list[DataType] = []
+    while True:
+        datum = read_one(reader)
+        if isinstance(datum, EofObject):
+            return res
+        res.append(datum)
 
 
 def scheme_read(text) -> list[DataType]:
-    return parse_tokens(tokenize(text))
+    return read_all(StringInputStream(text))
+
+
+def scheme_read_one(text: str) -> DataType:
+    return read_one(StringInputStream(text))
