@@ -1,5 +1,5 @@
 from . import DataType, SelfEvaluating
-from ..exception import TypeMismatch, ZeroDivision
+from ..exception import TypeMismatch, NumberError
 
 
 from fractions import Fraction
@@ -10,6 +10,9 @@ class Number(SelfEvaluating):
     TYPENAME = "number"
 
     def __init__(self, real: Fraction | float, imag: Fraction | float = Fraction(0)):
+        if (isinstance(real, float) and not math.isfinite(real)) or \
+            (isinstance(imag, float) and not math.isfinite(imag)):
+            raise NumberError("numeric overflow")
         if isinstance(real, int):
             real = Fraction(real)
         if isinstance(imag, int):
@@ -25,22 +28,20 @@ class Number(SelfEvaluating):
     def Integer(cls, integer: int, exact=True) -> Number:
         return cls(Fraction(integer) if exact else float(integer))
 
-    @staticmethod
-    def _render_part(part) -> str:
-        if isinstance(part, Fraction):
-            if part.denominator == 1:
-                return str(part.numerator)
-            return f"{part.numerator}/{part.denominator}"
-        return str(part)
-
-    def render(self):
+    def textualize(self, radix):
         # TODO inf and nan
-        real_part = self._render_part(self.real)
+        assert radix in (2, 8, 10, 16)
+        if radix != 10 and not self.is_exact():
+            raise NumberError(f"inexact number cannot convert to string in radix {radix}")
+        real_part = _textualize_frac_or_float(self.real, radix)
         if isinstance(self.imag, Fraction) and self.imag == 0:
             return real_part
 
         infix = '+' if self.imag >= 0 else '-'
-        return f"{real_part}{infix}{self._render_part(abs(self.imag))}i"
+        return f"{real_part}{infix}{_textualize_frac_or_float(abs(self.imag), radix)}i"
+
+    def render(self):
+        return self.textualize(10)
 
     def eqv_key(self) -> tuple:
         return ("number", self.real, self.imag, self.is_exact())
@@ -141,7 +142,7 @@ class Number(SelfEvaluating):
     def __truediv__(self, other):
         den = (other.real * other.real + other.imag * other.imag)
         if den == 0:
-            raise ZeroDivision
+            raise NumberError("division by zero")
         return Number(
             (self.real * other.real + self.imag * other.imag) / den,
             (self.imag * other.real - self.real * other.imag) / den,
@@ -249,3 +250,20 @@ def _simplest_rational(lo: Fraction, hi: Fraction) -> Fraction:
     return Fraction(n) + 1 / _simplest_rational(
         1 / (hi - n), 1 / (lo - n)
     )
+
+def _i2s_w_radix(num: int, radix: int) -> str:
+    assert radix in (2, 8, 10, 16)
+    if radix == 10:
+        return str(num)
+    sign = "-" if num < 0 else ""
+    digits = format(abs(num), {2: "b", 8: "o", 16: "x"}[radix])
+    return sign + digits
+
+def _textualize_frac_or_float(val: Fraction | float, radix: int) -> str:
+    assert radix in (2, 8, 10, 16)
+    if isinstance(val, Fraction):
+        if val.denominator == 1:
+            return _i2s_w_radix(val.numerator, radix)
+        return _i2s_w_radix(val.numerator, radix) + '/' + _i2s_w_radix(val.denominator, radix)
+    assert radix == 10
+    return str(val)

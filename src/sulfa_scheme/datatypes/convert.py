@@ -5,10 +5,26 @@ from . import DataType
 from .number import Number
 from .text import Character, String, Symbol
 from .container import Vector, Pair, Nil, make_list
-from ..exception import TypeMismatch, AccessToUninitialized
+from ..exception import TypeMismatch, AccessToUninitialized, NumberError
+from .._number_parser import parse_number
 
 
 from typing import cast
+
+
+def number2string(src: Number, radix: int=10) -> String:
+    if radix not in (2, 8, 10, 16):
+        raise NumberError("radix can only be 2, 8, 10 or 16")
+    return String.make_string_from_chars(list(src.textualize(radix)))
+
+
+def string2number(src: String, radix: int=10) -> Number:
+    if radix not in (2, 8, 10, 16):
+        raise NumberError("radix can only be 2, 8, 10 or 16")
+    res = parse_number(src.content(), radix)
+    if res is None:
+        raise TypeMismatch("valid number string", src)
+    return res
 
 
 def integer2char(src: Number) -> Character:

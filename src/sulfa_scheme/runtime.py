@@ -36,6 +36,10 @@ def shell():
                 _shell_display(scheme_evaluate(global_env, expr))
         except SchemeError as error:
             report_error(error)
+        except OverflowError:
+            print("ERROR: numeric overflow", file=sys.stderr)
+        except MemoryError:
+            print("ERROR: out of memory", file=sys.stderr)
         except EOFError:
             print()
             break
@@ -52,5 +56,9 @@ def run_source(filename: str):
             scheme_evaluate(global_env, expr)
     except SchemeError as error:
         report_error(error)
+    except OverflowError:
+        print("ERROR: numeric overflow", file=sys.stderr)
+    except MemoryError:
+        print("ERROR: out of memory", file=sys.stderr)
     except KeyboardInterrupt:
         print("\nKeyboardInterrupt")

@@ -57,11 +57,6 @@ class NumberError(SchemeError):
     pass
 
 
-class ZeroDivision(NumberError):
-    def __init__(self):
-        super().__init__("division by zero")
-
-
 class BadSpecialForm(EvaluaterError):
     def __init__(self, msg=""):
         suffix = ""

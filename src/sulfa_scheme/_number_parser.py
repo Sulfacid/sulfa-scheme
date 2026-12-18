@@ -13,10 +13,10 @@ _RADIX_DIGITS = {
 _RADIX_TABLE = {"b": 2, "o": 8, "d": 10, "x": 16}
 _EXACTNESS_TABLE = {"i": False, "e": True}
 
-def parse_number(token: str) -> Number | None:
+def parse_number(token: str, radix: int=10) -> Number | None:
     s = token.lower()
 
-    radix, exactness = 10, None
+    exactness = None
     seen_radix = False
     seen_exactness = False
     i = 0

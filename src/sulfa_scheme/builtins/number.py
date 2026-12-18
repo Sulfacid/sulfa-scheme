@@ -1,6 +1,8 @@
 from . import builtin_proc
 from ..datatypes.boolean import Boolean
 from ..datatypes.number import Number
+from ..datatypes.text import String
+from ..datatypes.convert import number2string, string2number
 
 
 @builtin_proc("number?", 1, 1)
@@ -197,3 +199,17 @@ def _builtin_exact2inexact(env, op) -> Number:
 @builtin_proc("inexact->exact", 1, 1)
 def _builtin_inexact2exact(env, op) -> Number:
     return Number.to_exact(Number.ensure_number(op))
+
+@builtin_proc("number->string", 1, 2)
+def _builtin_number2string(env, num, radix=None) -> String:
+    num = Number.ensure_number(num)
+    if radix is None:
+        return number2string(num)
+    return number2string(num, int(Number.ensure_integer(radix).real))
+
+@builtin_proc("string->number", 1, 2)
+def _builtin_string2number(env, string, radix=None) -> Number:
+    string = String.ensure_string(string)
+    if radix is None:
+        return string2number(string)
+    return string2number(string, int(Number.ensure_integer(radix).real))
