@@ -1,3 +1,6 @@
+from . import trace
+
+
 from typing import TYPE_CHECKING
 
 
@@ -6,7 +9,9 @@ if TYPE_CHECKING:
 
 
 class SchemeError(Exception):
-    pass
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.frames = trace.snapshot()
 
 
 class ReaderError(SchemeError):
@@ -29,12 +34,12 @@ class EvaluaterError(SchemeError):
 
 class NotCallable(EvaluaterError):
     def __init__(self, val: datatypes.DataType):
-        super().__init__(f"`{val.render()}` is not callable")
+        super().__init__(f"{val.render()} is not callable")
 
 
 class NonSymbol(EvaluaterError):
     def __init__(self, val: datatypes.DataType):
-        super().__init__(f"`{val.render()}` is not a symbol")
+        super().__init__(f"{val.render()} is not a symbol")
 
 
 class UnknownIdentifier(EvaluaterError):
@@ -45,7 +50,7 @@ class UnknownIdentifier(EvaluaterError):
 class TypeMismatch(EvaluaterError):
     def __init__(self, expected: str, got: datatypes.DataType):
         # infix = got.TYPENAME + " " if show_actual_type else ""
-        super().__init__(f"expected {expected}, but got `{got.render()}`")
+        super().__init__(f"expected {expected}, but got {got.render()}")
 
 
 class NumberError(SchemeError):
@@ -80,8 +85,8 @@ class InvalidSignature(EvaluaterError):
 
 
 class Immutable(EvaluaterError):
-    def __init__(self, val):
-        super().__init__(f"mutate a literal pair/string")
+    def __init__(self, val: datatypes.DataType):
+        super().__init__(f"mutate a literal {val.TYPENAME}")
 
 
 class AccessToUninitialized(EvaluaterError):
@@ -99,9 +104,9 @@ class OutOfRange(EvaluaterError):
 
 class VectorEvaluate(EvaluaterError):
     def __init__(self, val: datatypes.DataType):
-        super().__init__(f"vector is not evaluate-able, use '{val.render()}")
+        super().__init__(f"vector is not evaluate-able, use (quote {val.render()})")
 
 
 class FileError(EvaluaterError):
     def __init__(self, filename: str, msg: str):
-        super().__init__(f"{msg}: `{filename}`")
+        super().__init__(f"{msg}: {filename}")

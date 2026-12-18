@@ -12,6 +12,14 @@ def _shell_display(val: DataType):
         print(scheme_render(val))
 
 
+def report_error(error: SchemeError):
+    if error.frames:
+        print("TRACEBACK:")
+    for expr in error.frames:
+        print("\tat", scheme_render(expr), file=sys.stderr)
+    print("ERROR:", error, file=sys.stderr)
+
+
 def shell():
     global_env = scheme_init()
     while True:
@@ -27,7 +35,7 @@ def shell():
             for expr in exprs:
                 _shell_display(scheme_evaluate(global_env, expr))
         except SchemeError as error:
-            print("ERROR:", error, file=sys.stderr)
+            report_error(error)
         except EOFError:
             print()
             break
@@ -43,6 +51,6 @@ def run_source(filename: str):
         for expr in scheme_read(program):
             scheme_evaluate(global_env, expr)
     except SchemeError as error:
-        print("ERROR:", error, file=sys.stderr)
+        report_error(error)
     except KeyboardInterrupt:
         print("\nKeyboardInterrupt")

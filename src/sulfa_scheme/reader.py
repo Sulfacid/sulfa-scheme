@@ -269,7 +269,7 @@ def parse_expr(parser: TokenBuffer) -> DataType:
     n = parse_number(token)
     if n is not None:
         return n
-    raise InvalidSyntax("ohno")
+    raise InvalidSyntax(f"unknown token `{token}`")
 
 
 def _iter_tokens(reader: InputStream):

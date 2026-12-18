@@ -1,4 +1,5 @@
 from . import DataType, SelfEvaluating
+from .. import trace
 from ..exception import TypeMismatch, VectorEvaluate, OutOfRange, Immutable, AccessToUninitialized
 
 
@@ -35,10 +36,14 @@ class Pair(DataType):
         return res
 
     def evaluate(self, env):
-        ensure_list(self, nullable=True)
-        assert isinstance(self.snd, (Nil, Pair))
-        operator = self.fst._evaluate_operator(env)
-        return operator.call(env, list_to_python_list(self.snd))
+        trace.push(self)
+        try:
+            ensure_list(self, nullable=True)
+            assert isinstance(self.snd, (Nil, Pair))
+            operator = self.fst._evaluate_operator(env)
+            return operator.call(env, list_to_python_list(self.snd))
+        finally:
+            trace.pop()
 
     @staticmethod
     def ensure_pair(val: DataType) -> Pair:
