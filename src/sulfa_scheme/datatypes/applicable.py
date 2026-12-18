@@ -1,17 +1,11 @@
-from . import DataType, SelfEvaluating, scheme_evaluate_seq
+from . import SelfEvaluating, scheme_evaluate_seq
 from .text import Symbol
-from .container import Pair, Nil, make_list, to_python_list
+from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
 from ..exception import InvalidSignature, ArityError
 
 
 class Applicable(SelfEvaluating):
-    def call(self, env, operands):
-        raise NotImplementedError
-
-
-class Procedure(Applicable):
-    TYPENAME = "procedure"
     def __init__(self, parameters: Pair | Nil | Symbol, body: Pair, parent_env: Environment):
         self.parameters: list[str] = []
         self.param_rest: str | None = None
@@ -38,8 +32,7 @@ class Procedure(Applicable):
         self.parent_env: Environment = parent_env
 
     def call(self, env, operands):
-        args = [op.evaluate(env) for op in operands]
-        return self.apply(env, args)
+        raise NotImplementedError
 
     def apply(self, env, arguments):
         new_env = Environment(self.parent_env)
@@ -53,7 +46,31 @@ class Procedure(Applicable):
         if self.param_rest is not None:
             new_env.bind_value(self.param_rest, make_list(arguments[len(self.parameters):]))
         
-        return scheme_evaluate_seq(new_env, to_python_list(self.body))
+        return scheme_evaluate_seq(new_env, list_to_python_list(self.body))
+
+
+class Procedure(Applicable):
+    TYPENAME = "procedure"
+
+    def call(self, env, operands):
+        args = [op.evaluate(env) for op in operands]
+        return self.apply(env, args)
 
     def eqv_key(self):
         return ("procedure", id(self))
+
+
+class Macro(Applicable):
+    TYPENAME = "macro"
+
+    def call(self, env, operands):
+        return self.apply(env, operands)
+
+    def apply(self, env, arguments):
+        return super().apply(env, arguments).evaluate(env)
+
+    def eqv_key(self):
+        return ("macro", id(self))
+
+    def render(self):
+        return "#<macro>"

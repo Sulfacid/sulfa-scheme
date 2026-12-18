@@ -4,7 +4,7 @@ from .datatypes import scheme_evaluate, scheme_evaluate_seq
 from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, make_list, is_list, Vector
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
-from .datatypes.applicable import Applicable, Procedure
+from .datatypes.applicable import Applicable, Procedure, Macro
 from .exception import BadSpecialForm, ArityError, UnknownIdentifier, InvalidSignature
 
 
@@ -116,13 +116,26 @@ def _sf_define(env: Environment, ops: list[DataType]) -> Unspecified:
     env.bind_value(name, val)
     return Unspecified()
 
-    @special_form("lambda")
-    def _sf_lambda(env: Environment, ops: list[DataType]) -> _LambdaProcedure:
-        _ensure_args(2, None, ops)
-        if not isinstance(ops[0], (Pair, Nil, Symbol)):
-            raise InvalidSignature
+@special_form("define-macro")
+def _sf_define_macro(env: Environment, ops: list[DataType]) -> Unspecified:
+    _ensure_args(2, None, ops)
+    sign = ops[0]
+    if not isinstance(sign, Pair):
+        raise InvalidSignature
+    if not isinstance(sign.snd, (Pair, Nil, Symbol)):
+        raise InvalidSignature
+    name = Symbol.ensure_symbol(sign.fst).name
+    val = Macro(sign.snd, cast(Pair, make_list(ops[1:])), env)
+    env.bind_value(name, val)
+    return Unspecified()
 
-        return _LambdaProcedure(ops[0], cast(Pair, make_list(ops[1:])), env)
+@special_form("lambda")
+def _sf_lambda(env: Environment, ops: list[DataType]) -> _LambdaProcedure:
+    _ensure_args(2, None, ops)
+    if not isinstance(ops[0], (Pair, Nil, Symbol)):
+        raise InvalidSignature
+
+    return _LambdaProcedure(ops[0], cast(Pair, make_list(ops[1:])), env)
 
 @special_form("quote")
 def _sf_quote(env: Environment, ops: list[DataType]) -> DataType:
