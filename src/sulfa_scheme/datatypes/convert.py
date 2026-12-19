@@ -5,7 +5,7 @@ from . import DataType
 from .number import Number
 from .text import Character, String, Symbol
 from .container import Vector, Pair, Nil, make_list
-from ..exception import TypeMismatch, AccessToUninitialized, NumberError
+from ..exception import AccessToUninitialized, InvalidValue
 from ..parse_number import parse_number
 
 
@@ -14,25 +14,25 @@ from typing import cast
 
 def number2string(src: Number, radix: int=10) -> String:
     if radix not in (2, 8, 10, 16):
-        raise NumberError("radix can only be 2, 8, 10 or 16")
+        raise InvalidValue("radix can only be 2, 8, 10 or 16")
     return String.make_string_from_chars(list(src.textualize(radix)))
 
 
 def string2number(src: String, radix: int=10) -> Number:
     if radix not in (2, 8, 10, 16):
-        raise NumberError("radix can only be 2, 8, 10 or 16")
+        raise InvalidValue("radix can only be 2, 8, 10 or 16")
     res = parse_number(src.content(), radix)
     if res is None:
-        raise TypeMismatch("valid number string", src)
+        raise InvalidValue(f"this string cannot convert to a number in radix {radix}")
     return res
 
 
 def integer2char(src: Number) -> Character:
-    k = int(src.real)
+    k = src.to_python_int()
     try:
         res = chr(k)
     except ValueError:
-        raise TypeMismatch("character-convertable integer", src)
+        raise InvalidValue("this integer cannot convert to a character")
     return Character(res)
 
 

@@ -5,7 +5,7 @@ from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, ma
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
 from .datatypes.applicable import Applicable, Procedure, Macro
-from .exception import BadSpecialForm, ArityError, UnknownIdentifier, InvalidSignature
+from .exception import ArityError, UnknownIdentifier, InvalidForm
 
 
 from typing import cast
@@ -120,9 +120,9 @@ def _sf_define_macro(env: Environment, ops: list[DataType]) -> Unspecified:
     _ensure_args(2, None, ops)
     sign = ops[0]
     if not isinstance(sign, Pair):
-        raise InvalidSignature
+        raise InvalidForm("invalid signature")
     if not isinstance(sign.snd, (Pair, Nil, Symbol)):
-        raise InvalidSignature
+        raise InvalidForm("invalid signature")
     name = Symbol.ensure_symbol(sign.fst).name
     val = Macro(sign.snd, cast(Pair, make_list(ops[1:])), env)
     env.bind_value(name, val)
@@ -132,7 +132,7 @@ def _sf_define_macro(env: Environment, ops: list[DataType]) -> Unspecified:
 def _sf_lambda(env: Environment, ops: list[DataType]) -> _LambdaProcedure:
     _ensure_args(2, None, ops)
     if not isinstance(ops[0], (Pair, Nil, Symbol)):
-        raise InvalidSignature
+        raise InvalidForm("invalid signature")
 
     return _LambdaProcedure(ops[0], cast(Pair, make_list(ops[1:])), env)
 
@@ -178,7 +178,7 @@ def _sf_cond(env: Environment, ops: list[DataType]) -> DataType:
         if is_else or Boolean.predicate(test_res):
             execute_exprs = clause[1:]
             if is_else and not execute_exprs:
-                raise BadSpecialForm("else clause is empty")
+                raise InvalidForm("else clause must include at least one expression")
             if not is_else and len(execute_exprs) == 2:
                 if _is_aux_keyword(env, execute_exprs[0], "=>"):
                     return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
@@ -203,7 +203,7 @@ def _sf_case(env: Environment, ops: list[DataType]) -> DataType:
         for datum in datum_list:
             key_datum = scheme_eqv_key(datum)
             if key_datum in seen_data:
-                raise BadSpecialForm("duplicate datum")
+                raise InvalidForm("duplicate datum")
             seen_data[key_datum] = exprs
     key_val = scheme_eqv_key(key)
     if key_val in seen_data:
@@ -247,7 +247,7 @@ def _sf_let(env: Environment, ops: list[DataType]) -> DataType:
         binding = _ensure_args(2, 2, binding_raw)
         symbol = Symbol.ensure_symbol(binding[0])
         if symbol.name in seen_name:
-            raise BadSpecialForm("duplicate binding")
+            raise InvalidForm("duplicate binding")
         seen_name.add(symbol.name)
         new_env.bind_value(symbol.name, scheme_evaluate(env, binding[1]))
     return scheme_evaluate_seq(new_env, body)
@@ -280,7 +280,7 @@ def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType:
     for binding in bindings:
         symbol = Symbol.ensure_symbol(binding[0])
         if symbol.name in seen_name:
-            raise BadSpecialForm("duplicate binding") 
+            raise InvalidForm("duplicate binding") 
         seen_name.add(symbol.name)
         new_env.bind_value(symbol.name, _Uninitialized())
     for binding in bindings:
@@ -288,7 +288,7 @@ def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType:
         try:
             evaluated_binding.append((symbol.name, scheme_evaluate(new_env, binding[1])))
         except _EvaluateUninitialized:
-            raise BadSpecialForm("binding with an uninitialized variable") 
+            raise InvalidForm("binding with an uninitialized variable") 
     for n, v in evaluated_binding:
         new_env.bind_value(n, v)
     return scheme_evaluate_seq(new_env, body)

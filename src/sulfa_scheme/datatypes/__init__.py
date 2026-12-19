@@ -18,7 +18,7 @@ class DataType:
         raise NotImplementedError
 
     def _evaluate_operator(self, env: Environment) -> DataType:
-        return self.evaluate(env)
+        return scheme_evaluate(env, self)
 
     def eqv_key(self) -> tuple:
         return ("obj", id(self))
@@ -101,4 +101,4 @@ def scheme_apply(env: Environment, procedure: DataType, args: list[DataType]) ->
 def scheme_evaluate_seq(env: Environment, lst: list[DataType], empty_val: DataType=Unspecified()) -> DataType:
     if not lst:
         return empty_val
-    return [e.evaluate(env) for e in lst][-1]
+    return [scheme_evaluate(env, e) for e in lst][-1]

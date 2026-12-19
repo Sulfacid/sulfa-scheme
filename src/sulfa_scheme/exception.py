@@ -1,11 +1,9 @@
 from . import trace
-
-
 from typing import TYPE_CHECKING
 
 
 if TYPE_CHECKING:
-    from . import datatypes
+    from .datatypes import DataType
 
 
 class SchemeError(Exception):
@@ -14,59 +12,47 @@ class SchemeError(Exception):
         self.frames = trace.snapshot()
 
 
-class ReaderError(SchemeError):
+class ReadError(SchemeError):
     pass
 
 
-class UnclosedError(ReaderError):
+class UnclosedError(ReadError):
     def __init__(self):
-        super().__init__(f"unclosed")
+        super().__init__(f"detect unclosed expression")
 
 
-class InvalidSyntax(ReaderError):
+class InvalidSyntax(ReadError):
     def __init__(self, msg):
         super().__init__(f"failed to parse: {msg}")
 
 
-class EvaluaterError(SchemeError):
+class EvalError(SchemeError):
     pass
 
 
-class NotCallable(EvaluaterError):
-    def __init__(self, val: datatypes.DataType):
+class NotCallable(EvalError):
+    def __init__(self, val: DataType):
         super().__init__(f"{val.render()} is not callable")
 
 
-class NonSymbol(EvaluaterError):
-    def __init__(self, val: datatypes.DataType):
-        super().__init__(f"{val.render()} is not a symbol")
-
-
-class UnknownIdentifier(EvaluaterError):
+class UnknownIdentifier(EvalError):
     def __init__(self, name: str):
         super().__init__(f"unknown identifier: {name}")
 
 
-class TypeMismatch(EvaluaterError):
-    def __init__(self, expected: str, got: datatypes.DataType):
+class TypeMismatch(EvalError):
+    def __init__(self, expected: str, got: DataType):
         # infix = got.TYPENAME + " " if show_actual_type else ""
         super().__init__(f"expected {expected}, but got {got.render()}")
 
 
-class NumberError(SchemeError):
-    pass
+class NumberError(EvalError):
+    def __init__(self, msg: str):
+        super().__init__(f"number error: {msg}")
 
 
-class BadSpecialForm(EvaluaterError):
-    def __init__(self, msg=""):
-        suffix = ""
-        if msg:
-            suffix = ": " + msg
-        super().__init__("bad special form" + suffix)
-
-
-class ArityError(EvaluaterError):
-    def __init__(self, expected: tuple[int, int | None], got: int, where: datatypes.DataType):
+class ArityError(EvalError):
+    def __init__(self, expected: tuple[int, int | None], got: int, where: DataType):
         assert not (expected[0] <= got and (expected[1] is None or got <= expected[1]))
         suffix = ""
         if expected[0] == expected[1]:
@@ -78,37 +64,48 @@ class ArityError(EvaluaterError):
         super().__init__(f"too {'few' if got < expected[0] else 'many'} operands in {where.render()}. expected {suffix}") 
 
 
-class InvalidSignature(EvaluaterError):
-    def __init__(self, msg=""):
-        suffix = ""
-        if msg:
-            suffix = ": " + msg
-        super().__init__("invalid signature" + suffix)
+class InvalidForm(EvalError):
+    def __init__(self, msg: str):
+        super().__init__(f"invalid form: {msg}")
 
 
-class Immutable(EvaluaterError):
-    def __init__(self, val: datatypes.DataType):
+class InvalidValue(EvalError):
+    def __init__(self, msg: str):
+        super().__init__(f"invalid value: {msg}")
+
+
+class Immutable(EvalError):
+    def __init__(self, val: DataType):
         super().__init__(f"mutate a literal {val.TYPENAME}")
 
 
-class AccessToUninitialized(EvaluaterError):
+class AccessToUninitialized(EvalError):
     def __init__(self):
-        super().__init__(f"access to an uninitialized character")
+        super().__init__(f"access to an uninitialized element/value")
 
 
-class OutOfRange(EvaluaterError):
-    def __init__(self, min: int | None, max: int | None, got: int):
-        min_text = f"min {min}" if min is not None else ""
-        max_text = f"max {max}" if max is not None else ""
-        infix = (min_text + ' ' + max_text).strip()
-        super().__init__(f"out of range. {infix}, but got {got}")
+class VectorNotEvaluable(EvalError):
+    def __init__(self, val: DataType):
+        super().__init__(f"vector is not evaluable, use (quote {val.render()})")
 
 
-class VectorEvaluate(EvaluaterError):
-    def __init__(self, val: datatypes.DataType):
-        super().__init__(f"vector is not evaluate-able, use (quote {val.render()})")
-
-
-class FileError(EvaluaterError):
+class FileError(EvalError):
     def __init__(self, filename: str, msg: str):
         super().__init__(f"{msg}: {filename}")
+
+
+class ResourceError(SchemeError):
+    def __init__(self, msg: str):
+        super().__init__(f"resource error: {msg}")
+
+
+NATIVE_ERRORS = (OverflowError, MemoryError, RecursionError)
+
+
+def translate_native(exc: Exception) -> SchemeError:
+    assert isinstance(exc, NATIVE_ERRORS)
+    if isinstance(exc, OverflowError):
+        return NumberError("numeric overflow")
+    if isinstance(exc, MemoryError):
+        return ResourceError("out of memory")
+    return ResourceError("max recursion depth")

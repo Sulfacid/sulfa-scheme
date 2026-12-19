@@ -3,7 +3,7 @@ from ..datatypes import DataType, Unspecified, scheme_apply, scheme_evaluate
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list
-from ..exception import ArityError
+from ..exception import InvalidValue
 
 
 import sys
@@ -34,7 +34,7 @@ def _builtin_map(env, proc, *ops) -> DataType:
     num = len(ops[0])
     for op in ops:
         if len(op) != num:
-            raise ArityError((num, num), len(op), make_list(op))
+            raise InvalidValue("all lists must be of equal length")
     return make_list(list(
             map(
                 lambda args: scheme_apply(env, proc, list(args)),
@@ -49,7 +49,7 @@ def _builtin_foreach(env, proc, *ops) -> Unspecified:
     num = len(ops[0])
     for op in ops:
         if len(op) != num:
-            raise ArityError((num, num), len(op), make_list(op))
+            raise InvalidValue("all lists must be of equal length")
     for args in zip(*ops):
         scheme_apply(env, proc, list(args))
     return Unspecified()

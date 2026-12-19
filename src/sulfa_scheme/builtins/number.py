@@ -205,11 +205,11 @@ def _builtin_number2string(env, num, radix=None) -> String:
     num = Number.ensure_number(num)
     if radix is None:
         return number2string(num)
-    return number2string(num, int(Number.ensure_integer(radix).real))
+    return number2string(num, Number.ensure_integer(radix).to_python_int())
 
 @builtin_proc("string->number", 1, 2)
 def _builtin_string2number(env, string, radix=None) -> Number:
     string = String.ensure_string(string)
     if radix is None:
         return string2number(string)
-    return string2number(string, int(Number.ensure_integer(radix).real))
+    return string2number(string, Number.ensure_integer(radix).to_python_int())

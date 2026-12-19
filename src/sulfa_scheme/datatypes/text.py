@@ -1,5 +1,5 @@
 from . import DataType, SelfEvaluating
-from ..exception import TypeMismatch, NonSymbol, AccessToUninitialized, Immutable, OutOfRange, UnknownIdentifier
+from ..exception import TypeMismatch, AccessToUninitialized, Immutable, UnknownIdentifier, InvalidValue
 
 
 from typing import cast
@@ -38,7 +38,7 @@ class Symbol(DataType):
     @staticmethod
     def ensure_symbol(val: DataType) -> Symbol:
         if not isinstance(val, Symbol):
-            raise NonSymbol(val)
+            raise TypeMismatch("symbol", val)
         return val
 
     def __eq__(self, other) -> bool:
@@ -196,7 +196,7 @@ class String(SelfEvaluating):
 
     def ref(self, k: int) -> Character:
         if not 0 <= k < len(self.stored):
-            raise OutOfRange(0, len(self.stored) - 1, k)
+            raise InvalidValue("index must be a non-negative integer and be less than length")
         char = self.stored[k]
         if char is None:
             raise AccessToUninitialized
@@ -204,7 +204,7 @@ class String(SelfEvaluating):
 
     def set(self, k: int, char: Character):
         if not 0 <= k < len(self.stored):
-            raise OutOfRange(0, len(self.stored) - 1, k)
+            raise InvalidValue("index must be a non-negative integer and be less than length")
         if self.immutable:
             raise Immutable(self)
         self.stored[k] = char.val
@@ -216,12 +216,8 @@ class String(SelfEvaluating):
             self.stored[i] = char.val
 
     def sub(self, start, end) -> String:
-        if not 0 <= start <= len(self.stored):
-            raise OutOfRange(0, len(self.stored), start)
-        if not 0 <= end <= len(self.stored):
-            raise OutOfRange(0, len(self.stored), end)
-        if not start <= end:
-            raise OutOfRange(start, None, end)
+        if not 0 <= start <= end < len(self.stored):
+            raise InvalidValue("not a valid range [start, end)")
         substr = self.stored[start:end]
         if any(e is None for e in substr):
             raise AccessToUninitialized

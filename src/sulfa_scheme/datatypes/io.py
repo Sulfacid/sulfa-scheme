@@ -1,5 +1,5 @@
 from . import DataType, SelfEvaluating
-from ..streams import InputStream, OutputStream
+from ..streams import InputStream, OutputStream, FileInputStream, FileOutputStream
 from ..exception import TypeMismatch
 
 
@@ -34,6 +34,12 @@ class InputPort(SelfEvaluating):
             raise TypeMismatch("input port", val)
         return val
 
+    @staticmethod
+    def ensure_file_input(val: DataType) -> InputPort:
+        if not isinstance(val, InputPort) or not isinstance(val.stream, FileInputStream):
+            raise TypeMismatch("file input port", val)
+        return val
+
 
 class OutputPort(SelfEvaluating):
     TYPENAME = "port"
@@ -48,4 +54,10 @@ class OutputPort(SelfEvaluating):
     def ensure_output(val: DataType) -> OutputPort:
         if not isinstance(val, OutputPort):
             raise TypeMismatch("output port", val)
+        return val
+
+    @staticmethod
+    def ensure_file_output(val: DataType) -> OutputPort:
+        if not isinstance(val, OutputPort) or not isinstance(val.stream, FileOutputStream):
+            raise TypeMismatch("file input port", val)
         return val

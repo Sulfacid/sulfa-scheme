@@ -4,7 +4,7 @@ from ..datatypes.boolean import Boolean
 from ..datatypes.container import Pair, Nil, make_list, ensure_list, is_list, Vector, list_to_python_list
 from ..datatypes.convert import list2vector, vector2list
 from ..datatypes.number import Number
-from ..exception import TypeMismatch, ArityError
+from ..exception import InvalidValue
 
 
 from itertools import product
@@ -116,15 +116,14 @@ def _builtin_reverse(env, op) -> Pair | Nil:
 @builtin_proc("list-tail", 2, 2)
 def _builtin_list_tail(env, op1, op2) -> Pair | Nil:
     op1 = ensure_list(op1, nullable=True)
-    try:
-        op2 = Number.ensure_integer(op2)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op2)
+    op2 = Number.ensure_integer(op2)
     if op2 < Number.Integer(0):
-        raise TypeMismatch("non-negative integer", op2)
-    k = int(op2.real)
+        raise InvalidValue("index must be a non-negative integer")
+    k = op2.to_python_int()
     res = op1
     while k > 0:
+        if isinstance(res, Nil):
+            raise InvalidValue(f"list has fewer than {op2.to_python_int()} elements")
         res = _cdr(env, res)
         k -= 1
     assert isinstance(res, (Nil, Pair))
@@ -132,20 +131,10 @@ def _builtin_list_tail(env, op1, op2) -> Pair | Nil:
 
 @builtin_proc("list-ref", 2, 2)
 def _builtin_list_ref(env, op1, op2) -> DataType:
-    op1 = ensure_list(op1, nullable=True)
-    try:
-        op2 = Number.ensure_integer(op2)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op2)
-    if op2 < Number.Integer(0):
-        raise TypeMismatch("non-negative integer", op2)
-    k = int(op2.real)
-    res = op1
-    while k > 0:
-        res = _cdr(env, res)
-        k -= 1
-    assert isinstance(res, (Nil, Pair))
-    return _car(env, res)
+    tail = _builtin_list_tail(env, op1, op2)
+    if isinstance(tail, Nil):
+        raise InvalidValue("index must be less than length")
+    return _car(env, tail)
 
 @builtin_proc("vector?", 1, 1)
 def _builtin_is_vector(env, op) -> Boolean:
@@ -153,12 +142,9 @@ def _builtin_is_vector(env, op) -> Boolean:
 
 @builtin_proc("make-vector", 1, 2)
 def _builtin_make_vector(env, op1, op2=None) -> Vector:
-    try:
-        k = int(Number.ensure_integer(op1).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op1)
+    k = Number.ensure_integer(op1).to_python_int()
     if k < 0:
-        raise TypeMismatch("non-negative integer", op1)
+        raise InvalidValue("length must be a non-negative integer")
     return Vector.make_vector(k, None if op2 is None else op2)
 
 @builtin_proc("vector", 0, None)
@@ -171,23 +157,15 @@ def _builtin_vector_length(env, op) -> Number:
 
 @builtin_proc("vector-ref", 2, 2)
 def _builtin_vector_ref(env, op1, op2) -> DataType:
-    try:
-        k = int(Number.ensure_integer(op2).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op2)
-    if k < 0:
-        raise TypeMismatch("non-negative integer", op2)
-    return Vector.ensure_vector(op1).ref(k)
+    vec = Vector.ensure_vector(op1)
+    k = Number.ensure_integer(op2).to_python_int()
+    return vec.ref(k)
 
 @builtin_proc("vector-set!", 3, 3)
 def _builtin_vector_set(env, op1, op2, op3) -> Unspecified:
-    try:
-        k = int(Number.ensure_integer(op2).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op2)
-    if k < 0:
-        raise TypeMismatch("non-negative integer", op2)
-    Vector.ensure_vector(op1).set(k, op3)
+    vec = Vector.ensure_vector(op1)
+    k = Number.ensure_integer(op2).to_python_int()
+    vec.set(k, op3)
     return Unspecified()
 
 @builtin_proc("vector->list", 1, 1)

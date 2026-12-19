@@ -1,5 +1,4 @@
 from . import builtin_proc
-from ..exception import TypeMismatch
 from ..datatypes import DataType, scheme_evaluate_seq, scheme_apply, scheme_render, scheme_display, Unspecified
 from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject
@@ -101,23 +100,13 @@ def _builtin_open_output_file(env, filename) -> OutputPort:
 
 @builtin_proc("close-input-port", 1, 1)
 def _builtin_close_input_port(env, port) -> Unspecified:
-    try:
-        port = InputPort.ensure_input(port)
-    except TypeMismatch:
-        raise TypeMismatch("file input port", port)
-    if not isinstance(port.stream, FileInputStream):
-        raise TypeMismatch("file input port", port)
+    port = InputPort.ensure_file_input(port)
     port.stream.close()
     return Unspecified()
 
 @builtin_proc("close-output-port", 1, 1)
 def _builtin_close_output_port(env, port) -> Unspecified:
-    try:
-        port = OutputPort.ensure_output(port)
-    except TypeMismatch:
-        raise TypeMismatch("file output port", port)
-    if not isinstance(port.stream, FileOutputStream):
-        raise TypeMismatch("file output port", port)
+    port = OutputPort.ensure_file_output(port)
     port.stream.close()
     return Unspecified()
 

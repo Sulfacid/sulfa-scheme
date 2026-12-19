@@ -5,7 +5,7 @@ from ..datatypes.text import Symbol, String, Character
 from ..datatypes.number import Number
 from ..datatypes.container import Pair, Nil, ensure_list
 from ..datatypes.convert import symbol2string, string2symbol, char2integer, integer2char, string2list, list2string
-from ..exception import TypeMismatch
+from ..exception import InvalidValue
 
 
 @builtin_proc("symbol?", 1, 1)
@@ -84,12 +84,9 @@ def _builtin_is_string(env, op) -> Boolean:
 
 @builtin_proc("make-string", 1, 2)
 def _builtin_make_string(env, op1, op2=None) -> String:
-    try:
-        k = int(Number.ensure_integer(op1).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op1)
+    k = Number.ensure_integer(op1).to_python_int()
     if k < 0:
-        raise TypeMismatch("non-negative integer", op1)
+        raise InvalidValue("length must be a non-negative integer")
     return String.make_string(k, None if op2 is None else Character.ensure_char(op2).val)
 
 @builtin_proc("string", 0, None)
@@ -103,41 +100,21 @@ def _builtin_string_length(env, op) -> Number:
 @builtin_proc("string-ref", 2, 2)
 def _builtin_string_ref(env, op1, op2) -> Character:
     s = String.ensure_string(op1)
-    try:
-        k = int(Number.ensure_integer(op2).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op2)
-    if k < 0:
-        raise TypeMismatch("non-negative integer", op2)
+    k = Number.ensure_integer(op2).to_python_int()
     return s.ref(k)
 
 @builtin_proc("string-set!", 3, 3)
 def _builtin_string_set(env, op1, op2, op3) -> Unspecified:
     s = String.ensure_string(op1)
-    try:
-        k = int(Number.ensure_integer(op2).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op2)
-    if k < 0:
-        raise TypeMismatch("non-negative integer", op2)
+    k = Number.ensure_integer(op2).to_python_int()
     s.set(k, Character.ensure_char(op3))
     return Unspecified()
 
 @builtin_proc("substring", 3, 3)
 def _builtin_substring(env, op1, op2, op3) -> String:
     s = String.ensure_string(op1)
-    try:
-        k1 = int(Number.ensure_integer(op2).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op2)
-    try:
-        k2 = int(Number.ensure_integer(op3).real)
-    except TypeMismatch:
-        raise TypeMismatch("non-negative integer", op3)
-    if k1 < 0:
-        raise TypeMismatch("non-negative integer", op2)
-    if k2 < 0:
-        raise TypeMismatch("non-negative integer", op3)
+    k1 = Number.ensure_integer(op2).to_python_int()
+    k2 = Number.ensure_integer(op3).to_python_int()
     return s.sub(k1, k2)
 
 @builtin_proc("string-append", 0, None)

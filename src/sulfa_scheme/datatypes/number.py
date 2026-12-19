@@ -1,5 +1,5 @@
 from . import DataType, SelfEvaluating
-from ..exception import TypeMismatch, NumberError
+from ..exception import TypeMismatch, NumberError, InvalidValue
 
 
 from fractions import Fraction
@@ -32,7 +32,7 @@ class Number(SelfEvaluating):
         # TODO inf and nan
         assert radix in (2, 8, 10, 16)
         if radix != 10 and not self.is_exact():
-            raise NumberError(f"inexact number cannot convert to string in radix {radix}")
+            raise InvalidValue(f"inexact number cannot convert to string in radix {radix}")
         real_part = _textualize_frac_or_float(self.real, radix)
         if isinstance(self.imag, Fraction) and self.imag == 0:
             return real_part
@@ -63,21 +63,13 @@ class Number(SelfEvaluating):
 
     @staticmethod
     def ensure_real(val: DataType) -> Number:
-        try:
-            val = Number.ensure_number(val)
-        except TypeMismatch:
-            raise TypeMismatch("real", val)
-        if not val.is_real():
+        if not isinstance(val, Number) or not val.is_real():
             raise TypeMismatch("real", val)
         return val
 
     @staticmethod
     def ensure_integer(val: DataType) -> Number:
-        try:
-            val = Number.ensure_real(val)
-        except TypeMismatch:
-            raise TypeMismatch("integer", val)
-        if not val.is_integer():
+        if not isinstance(val, Number) or not val.is_integer():
             raise TypeMismatch("integer", val)
         return val
 
@@ -95,6 +87,14 @@ class Number(SelfEvaluating):
             return Number(float(num.real), Fraction(0))
         else:
             return Number(float(num.real), float(num.imag))
+
+    def to_python_int(self) -> int:
+        assert self.is_integer()
+        return int(self.real)
+
+    def to_python_real(self) -> Fraction | float:
+        assert self.is_real()
+        return self.real
 
     def __eq__(self, other) -> bool:
         if not isinstance(other, Number):
@@ -192,7 +192,7 @@ class Number(SelfEvaluating):
         if not numbers:
             return Number.Integer(0)
         lst = [Number.ensure_integer(n) for n in numbers]
-        res = math.gcd(*[int(n.real) for n in lst])
+        res = math.gcd(*[n.to_python_int() for n in lst])
         return Number.Integer(res, all(n.is_exact() for n in lst))
 
     @staticmethod
@@ -200,7 +200,7 @@ class Number(SelfEvaluating):
         if not numbers:
             return Number.Integer(1)
         lst = [Number.ensure_integer(n) for n in numbers]
-        res = math.lcm(*[int(n.real) for n in lst])
+        res = math.lcm(*[n.to_python_int() for n in lst])
         return Number.Integer(res, all(n.is_exact() for n in lst))
 
     def numerator(self) -> Number:
@@ -215,7 +215,7 @@ class Number(SelfEvaluating):
         Number.ensure_real(self)
         Number.ensure_real(tolerance)
         if tolerance < Number.Integer(0):
-            raise TypeMismatch("non-negative real", tolerance)
+            raise InvalidValue("tolerance must be a non-negative real")
         res_exact = self.is_exact() and tolerance.is_exact()
         xr = self.real if isinstance(self.real, Fraction) else Fraction(self.real)
         yr = tolerance.real if isinstance(tolerance.real, Fraction) else Fraction(tolerance.real)

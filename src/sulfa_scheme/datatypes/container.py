@@ -1,6 +1,7 @@
 from . import DataType, SelfEvaluating
 from .. import trace
-from ..exception import TypeMismatch, VectorEvaluate, OutOfRange, Immutable, AccessToUninitialized
+from ..exception import TypeMismatch, VectorNotEvaluable, Immutable, AccessToUninitialized, InvalidValue
+from ..exception import NATIVE_ERRORS, translate_native
 
 
 from typing import cast
@@ -42,6 +43,8 @@ class Pair(DataType):
             assert isinstance(self.snd, (Nil, Pair))
             operator = self.fst._evaluate_operator(env)
             return operator.call(env, list_to_python_list(self.snd))
+        except NATIVE_ERRORS as exc:
+            raise translate_native(exc) from exc
         finally:
             trace.pop()
 
@@ -172,7 +175,7 @@ class Vector(DataType):
         return f"#({' '.join(rendered)})"
 
     def evaluate(self, env) -> DataType:
-        raise VectorEvaluate(self)
+        raise VectorNotEvaluable(self)
 
     @classmethod
     def literal(cls, vector: list[DataType]):
@@ -184,7 +187,7 @@ class Vector(DataType):
 
     def ref(self, k: int) -> DataType:
         if not 0 <= k < len(self._stored):
-            raise OutOfRange(0, len(self._stored) - 1, k)
+            raise InvalidValue("index must be a non-negative integer and be less than length")
         res = self._stored[k]
         if res is None:
             raise AccessToUninitialized
@@ -192,7 +195,7 @@ class Vector(DataType):
 
     def set(self, k: int, obj: DataType):
         if not 0 <= k < len(self._stored):
-            raise OutOfRange(0, len(self._stored) - 1, k)
+            raise InvalidValue("index must be a non-negative integer and be less than length")
         if self.immutable:
             raise Immutable(self)
         self._stored[k] = obj

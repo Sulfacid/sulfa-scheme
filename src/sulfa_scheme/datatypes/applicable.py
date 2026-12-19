@@ -1,8 +1,8 @@
-from . import SelfEvaluating, scheme_evaluate_seq
+from . import SelfEvaluating, scheme_evaluate_seq, scheme_evaluate, scheme_apply
 from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
-from ..exception import InvalidSignature, ArityError
+from ..exception import InvalidForm, ArityError
 
 
 class Applicable(SelfEvaluating):
@@ -17,14 +17,14 @@ class Applicable(SelfEvaluating):
             while not isinstance(cur, Nil):
                 symbol = Symbol.ensure_symbol(cur.fst)
                 if symbol.name in seen_name:
-                    raise InvalidSignature("duplicate parameters")
+                    raise InvalidForm("duplicate parameters")
                 seen_name.add(symbol.name)
                 self.parameters.append(symbol.name)
 
                 if not isinstance(cur.snd, (Nil, Pair)):
                     rest_symbol = Symbol.ensure_symbol(cur.snd)
                     if rest_symbol.name in seen_name:
-                        raise InvalidSignature("duplicate parameters")
+                        raise InvalidForm("duplicate parameters")
                     self.param_rest = rest_symbol.name
                     break
                 cur = cur.snd
@@ -53,8 +53,8 @@ class Procedure(Applicable):
     TYPENAME = "procedure"
 
     def call(self, env, operands):
-        args = [op.evaluate(env) for op in operands]
-        return self.apply(env, args)
+        args = [scheme_evaluate(env, op) for op in operands]
+        return scheme_apply(env, self, args)
 
     def eqv_key(self):
         return ("procedure", id(self))
@@ -64,10 +64,10 @@ class Macro(Applicable):
     TYPENAME = "macro"
 
     def call(self, env, operands):
-        return self.apply(env, operands)
+        return scheme_apply(env, self, operands)
 
     def apply(self, env, arguments):
-        return super().apply(env, arguments).evaluate(env)
+        return scheme_evaluate(env, super().apply(env, arguments))
 
     def eqv_key(self):
         return ("macro", id(self))
