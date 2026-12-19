@@ -1,6 +1,6 @@
 from .environment import Environment
 from .datatypes import DataType, Unspecified, scheme_eqv_key
-from .datatypes import scheme_evaluate, scheme_evaluate_seq
+from .evaluator import scheme_evaluate, scheme_evaluate_seq, TailEval, TailCall, TailApply
 from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, make_list, is_list, Vector
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
@@ -25,7 +25,7 @@ class _SpecialForm(Applicable):
         self.name = name
         self.fn = fn
 
-    def call(self, env, operands) -> DataType:
+    def call(self, env, operands):
         return self.fn(env, operands)
 
     def evaluate(self, env):
@@ -153,17 +153,17 @@ def _sf_sete(env: Environment, ops: list[DataType]) -> Unspecified:
     return Unspecified()
 
 @special_form("if")
-def _sf_if(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_if(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(2, 3, ops)
     if Boolean.predicate(scheme_evaluate(env, ops[0])):
-        return scheme_evaluate(env, ops[1])
+        return TailEval(env, ops[1])
     else:
         if not ops[2:]:
             return Unspecified()
-        return scheme_evaluate(env, ops[2])
+        return TailEval(env, ops[2])
 
 @special_form("cond")
-def _sf_cond(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_cond(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(1, None, ops)
     place = 0
     for place, clause in enumerate(ops):
@@ -181,12 +181,13 @@ def _sf_cond(env: Environment, ops: list[DataType]) -> DataType:
                 raise InvalidForm("else clause must include at least one expression")
             if not is_else and len(execute_exprs) == 2:
                 if _is_aux_keyword(env, execute_exprs[0], "=>"):
-                    return scheme_evaluate(env, Pair(execute_exprs[1], Pair(test_res, Nil())))
+                    proc = scheme_evaluate(env, execute_exprs[1])
+                    return TailApply(env, proc, [test_res])
             return scheme_evaluate_seq(env, execute_exprs, test_res)
     return Unspecified()
 
 @special_form("case")
-def _sf_case(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_case(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(2, None, ops)
     key_expr = ops[0]
     clauses = ops[1:]
@@ -208,14 +209,14 @@ def _sf_case(env: Environment, ops: list[DataType]) -> DataType:
     key_val = scheme_eqv_key(key)
     if key_val in seen_data:
         execute_exprs = list_to_python_list(ensure_list(seen_data[key_val], nullable=False))
-        return scheme_evaluate_seq(env, execute_exprs)
+        return scheme_evaluate_seq(env, execute_exprs, Unspecified())
     elif else_exprs is not None:
         execute_exprs = list_to_python_list(ensure_list(else_exprs, nullable=False))
-        return scheme_evaluate_seq(env, execute_exprs)
+        return scheme_evaluate_seq(env, execute_exprs, Unspecified())
     return Unspecified()
 
 @special_form("and")
-def _sf_and(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_and(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(0, None, ops)
     if not ops:
         return Boolean(True)
@@ -223,10 +224,10 @@ def _sf_and(env: Environment, ops: list[DataType]) -> DataType:
         res = scheme_evaluate(env, e)
         if not Boolean.predicate(res):
             return res
-    return scheme_evaluate(env, ops[-1])
+    return TailEval(env, ops[-1])
 
 @special_form("or")
-def _sf_or(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_or(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(0, None, ops)
     if not ops:
         return Boolean(False)
@@ -234,10 +235,10 @@ def _sf_or(env: Environment, ops: list[DataType]) -> DataType:
         res = scheme_evaluate(env, e)
         if Boolean.predicate(res):
             return res
-    return scheme_evaluate(env, ops[-1])
+    return TailEval(env, ops[-1])
 
 @special_form("let")
-def _sf_let(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_let(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(2, None, ops)
     bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
     body = ops[1:]
@@ -250,10 +251,10 @@ def _sf_let(env: Environment, ops: list[DataType]) -> DataType:
             raise InvalidForm("duplicate binding")
         seen_name.add(symbol.name)
         new_env.bind_value(symbol.name, scheme_evaluate(env, binding[1]))
-    return scheme_evaluate_seq(new_env, body)
+    return scheme_evaluate_seq(new_env, body, Unspecified())
 
 @special_form("let*")
-def _sf_letS(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_letS(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(2, None, ops)
     bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
     body = ops[1:]
@@ -266,10 +267,10 @@ def _sf_letS(env: Environment, ops: list[DataType]) -> DataType:
             symbol = Symbol.ensure_symbol(binding[0])
             cur_env = Environment(cur_env)
             cur_env.bind_value(symbol.name, scheme_evaluate(cur_env, binding[1]))
-    return scheme_evaluate_seq(cur_env, body)
+    return scheme_evaluate_seq(cur_env, body, Unspecified())
 
 @special_form("letrec")
-def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType:
+def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(2, None, ops)
     body = ops[1:]
     new_env = _UninitGuardEnv(env)
@@ -291,11 +292,11 @@ def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType:
             raise InvalidForm("binding with an uninitialized variable") 
     for n, v in evaluated_binding:
         new_env.bind_value(n, v)
-    return scheme_evaluate_seq(new_env, body)
+    return scheme_evaluate_seq(new_env, body, Unspecified())
 
 @special_form("begin")
-def _sf_begin(env: Environment, ops: list[DataType]) -> DataType:
-    return scheme_evaluate_seq(env, _ensure_args(1, None, ops))
+def _sf_begin(env: Environment, ops: list[DataType]) -> DataType | TailCall:
+    return scheme_evaluate_seq(env, _ensure_args(1, None, ops), Unspecified())
 
 
 def _handle_quasi(env: Environment, quoted: DataType, quasi_depth: int) -> DataType:

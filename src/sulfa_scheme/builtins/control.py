@@ -1,5 +1,6 @@
 from . import builtin_proc
-from ..datatypes import DataType, Unspecified, scheme_apply, scheme_evaluate
+from ..datatypes import DataType, Unspecified
+from ..evaluator import scheme_apply, scheme_evaluate, TailApply, TailEval, TailCall
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list
@@ -19,14 +20,14 @@ def _builtin_is_procedure(env, op) -> Boolean:
     return Boolean(isinstance(op, Procedure))
 
 @builtin_proc("apply", 2, None)
-def _builtin_apply(env, *ops) -> DataType:
+def _builtin_apply(env, *ops) -> TailCall:
     proc = ops[0]
     args = list(ops[1:-1]) + list_to_python_list(ensure_list(ops[-1], nullable=True))
-    return scheme_apply(env, proc, args)
+    return TailApply(env, proc, args)
 
 @builtin_proc("eval", 1, 1)
-def _builtin_eval(env, op) -> DataType:
-    return scheme_evaluate(env, op)
+def _builtin_eval(env, op) -> TailCall:
+    return TailEval(env, op)
 
 @builtin_proc("map", 2, None)
 def _builtin_map(env, proc, *ops) -> DataType:

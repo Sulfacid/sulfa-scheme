@@ -1,6 +1,7 @@
 from .bootstrap import scheme_init
 from .reader import scheme_read
-from .datatypes import DataType, Unspecified, scheme_evaluate, scheme_render
+from .datatypes import DataType, Unspecified
+from .evaluator import scheme_evaluate, scheme_render
 from .exception import SchemeError, UnclosedError, translate_native, NATIVE_ERRORS
 
 

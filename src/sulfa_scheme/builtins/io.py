@@ -1,5 +1,6 @@
 from . import builtin_proc
-from ..datatypes import DataType, scheme_evaluate_seq, scheme_apply, scheme_render, scheme_display, Unspecified
+from ..datatypes import DataType, Unspecified
+from ..evaluator import scheme_evaluate_seq, scheme_apply, scheme_render, scheme_display, trampoline
 from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject
 from ..datatypes.text import Character, String
@@ -165,5 +166,5 @@ def _builtin_load(env, filename) -> Unspecified:
     finally:
         stream.close()
     target_env = _root_env(env)
-    scheme_evaluate_seq(target_env, exprs)
+    trampoline(scheme_evaluate_seq(target_env, exprs, Unspecified()))
     return Unspecified()

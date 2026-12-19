@@ -29,7 +29,7 @@ class _BuiltinProcedure(Procedure):
         self.min_args: int = min_args
         self.max_args: int | None = max_args
 
-    def apply(self, env, arguments: list[DataType]) -> DataType:
+    def apply(self, env, arguments: list[DataType]):
         if len(arguments) < self.min_args or (self.max_args is not None and len(arguments) > self.max_args):
             raise ArityError((self.min_args, self.max_args), len(arguments), make_list(arguments))
         return self.fn(env, *arguments)

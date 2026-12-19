@@ -1,4 +1,5 @@
-from . import SelfEvaluating, scheme_evaluate_seq, scheme_evaluate, scheme_apply
+from . import SelfEvaluating, Unspecified
+from ..evaluator import scheme_evaluate_seq, scheme_evaluate, TailEval, TailApply, trampoline
 from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
@@ -46,7 +47,7 @@ class Applicable(SelfEvaluating):
         if self.param_rest is not None:
             new_env.bind_value(self.param_rest, make_list(arguments[len(self.parameters):]))
         
-        return scheme_evaluate_seq(new_env, list_to_python_list(self.body))
+        return scheme_evaluate_seq(new_env, list_to_python_list(self.body), Unspecified())
 
 
 class Procedure(Applicable):
@@ -54,7 +55,7 @@ class Procedure(Applicable):
 
     def call(self, env, operands):
         args = [scheme_evaluate(env, op) for op in operands]
-        return scheme_apply(env, self, args)
+        return TailApply(env, self, args)
 
     def eqv_key(self):
         return ("procedure", id(self))
@@ -64,10 +65,10 @@ class Macro(Applicable):
     TYPENAME = "macro"
 
     def call(self, env, operands):
-        return scheme_apply(env, self, operands)
+        return TailApply(env, self, operands)
 
     def apply(self, env, arguments):
-        return scheme_evaluate(env, super().apply(env, arguments))
+        return TailEval(env, trampoline(super().apply(env, arguments)))
 
     def eqv_key(self):
         return ("macro", id(self))

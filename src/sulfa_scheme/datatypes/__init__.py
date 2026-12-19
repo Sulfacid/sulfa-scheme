@@ -1,5 +1,6 @@
 from ..environment import Environment
 from ..exception import NotCallable
+from ..evaluator import scheme_evaluate, TailCall
 
 
 class DataType:
@@ -14,7 +15,7 @@ class DataType:
     def display(self) -> str:
         return self.render()
 
-    def evaluate(self, env: Environment) -> DataType:
+    def evaluate(self, env: Environment) -> DataType | TailCall:
         raise NotImplementedError
 
     def _evaluate_operator(self, env: Environment) -> DataType:
@@ -32,10 +33,10 @@ class DataType:
     def _do_equal(self, other: DataType, seen: set[tuple[int, int]]) -> bool:
         return self is other
 
-    def call(self, env: Environment, operands: list[DataType]) -> DataType:
+    def call(self, env: Environment, operands: list[DataType]) -> DataType | TailCall:
         raise NotCallable(self)
 
-    def apply(self, env: Environment, arguments: list[DataType]) -> DataType:
+    def apply(self, env: Environment, arguments: list[DataType]) -> DataType | TailCall:
         raise NotCallable(self)
 
 
@@ -80,25 +81,3 @@ def scheme_eq(val1: DataType, val2: DataType) -> bool:
 
 def scheme_equal(val1: DataType, val2: DataType) -> bool:
     return val1.equal(val2)
-
-
-def scheme_evaluate(env: Environment, val: DataType) -> DataType:
-    return val.evaluate(env)
-
-
-def scheme_render(val: DataType) -> str:
-    return val.render()
-
-
-def scheme_display(val: DataType) -> str:
-    return val.display()
-
-
-def scheme_apply(env: Environment, procedure: DataType, args: list[DataType]) -> DataType:
-    return procedure.apply(env, args)
-
-
-def scheme_evaluate_seq(env: Environment, lst: list[DataType], empty_val: DataType=Unspecified()) -> DataType:
-    if not lst:
-        return empty_val
-    return [scheme_evaluate(env, e) for e in lst][-1]
