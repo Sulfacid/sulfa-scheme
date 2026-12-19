@@ -1,6 +1,7 @@
 from .datatypes.number import Number
 from fractions import Fraction
 import re
+import math
 
 
 _RADIX_DIGITS = {
@@ -39,7 +40,14 @@ def parse_number(token: str, radix: int=10) -> Number | None:
 
 
 def _parse_complex(s: str, radix: int=10, exactness: bool | None=None) -> Number | None:
-    # TODO: @
+    if "@" in s[1:-1]:
+        magnitude_s, angle_s = s.split("@")
+        magnitude, resta = _scan_real(magnitude_s, radix=radix, unsigned=False, exactness=exactness)
+        angle, restb = _scan_real(angle_s, radix=radix, unsigned=False, exactness=exactness)
+        if (magnitude is not None and not resta) and (angle is not None and not restb):
+            real = (float if exactness is None or not exactness else Fraction)(magnitude * math.cos(angle))
+            imag = (float if exactness is None or not exactness else Fraction)(magnitude * math.sin(angle))
+            return Number(real, imag)
     # +i, -i
     if s == "+i":
         return Number(Fraction(0), Fraction(1)) if exactness is None or exactness else Number(float(0), float(1))
