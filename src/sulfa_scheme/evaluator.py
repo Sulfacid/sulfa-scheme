@@ -8,8 +8,16 @@ if TYPE_CHECKING:
 
 
 class TailCall:
+    has_hook = False
+
     def next(self):
         raise NotImplementedError
+
+    def on_return(self, value):
+        return value
+
+    def on_error(self):
+        pass
 
 
 class TailEval(TailCall):
@@ -32,9 +40,20 @@ class TailApply(TailCall):
 
 
 def trampoline(result: DataType | TailCall):
-    while isinstance(result, TailCall):
-        result = result.next()
-    return result
+    frames = []
+    try:
+        while True:
+            while isinstance(result, TailCall):
+                if result.has_hook:
+                    frames.append(result)
+                result = result.next()
+            if not frames:
+                return result
+            result = frames.pop().on_return(result)
+    except BaseException:
+        for frame in reversed(frames):
+            frame.on_error()
+        raise
 
 
 def scheme_evaluate(env: Environment, val: DataType) -> DataType:

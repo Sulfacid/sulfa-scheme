@@ -5,6 +5,7 @@ from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, ma
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
 from .datatypes.applicable import Applicable, Procedure, Macro
+from .datatypes.promise import Promise
 from .exception import ArityError, UnknownIdentifier, InvalidForm
 
 
@@ -344,3 +345,7 @@ def _handle_quasi(env: Environment, quoted: DataType, quasi_depth: int) -> DataT
 def _sf_quasiquote(env: Environment, ops: list[DataType]) -> DataType:
     quoted = _ensure_args(1, 1, ops)[0]
     return _handle_quasi(env, quoted, 1)
+
+@special_form("delay")
+def _sf_delay(env: Environment, ops: list[DataType]) -> DataType:
+    return Promise(env, _ensure_args(1, 1, ops)[0])

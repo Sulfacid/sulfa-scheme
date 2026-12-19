@@ -4,6 +4,7 @@ from ..evaluator import scheme_apply, scheme_evaluate, TailApply, TailEval, Tail
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list
+from ..datatypes.promise import Promise
 from ..exception import InvalidValue
 
 
@@ -54,3 +55,7 @@ def _builtin_foreach(env, proc, *ops) -> Unspecified:
     for args in zip(*ops):
         scheme_apply(env, proc, list(args))
     return Unspecified()
+
+@builtin_proc("force", 1, 1)
+def _builtin_force(env, promise) -> DataType:
+    return Promise.ensure_promise(promise).force()
