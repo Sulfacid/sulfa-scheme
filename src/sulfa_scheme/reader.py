@@ -4,7 +4,7 @@ from .datatypes.boolean import Boolean
 from .datatypes.container import Pair, Nil, Vector, make_list_except_end
 from .datatypes.io import EofObject
 from .exception import InvalidSyntax, UnclosedError
-from ._number_parser import parse_number
+from .parse_number import parse_number
 from .streams import InputStream, StringInputStream
 
 

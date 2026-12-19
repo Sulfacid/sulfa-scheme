@@ -6,7 +6,7 @@ from .number import Number
 from .text import Character, String, Symbol
 from .container import Vector, Pair, Nil, make_list
 from ..exception import TypeMismatch, AccessToUninitialized, NumberError
-from .._number_parser import parse_number
+from ..parse_number import parse_number
 
 
 from typing import cast
