@@ -1,3 +1,4 @@
+from __future__ import annotations
 from . import trace
 from typing import TYPE_CHECKING
 
@@ -52,7 +53,7 @@ class NumberError(EvalError):
 
 
 class ArityError(EvalError):
-    def __init__(self, expected: tuple[int, int | None], got: int, where: DataType):
+    def __init__(self, expected: tuple[int, int | None], got: int, operator: str):
         assert not (expected[0] <= got and (expected[1] is None or got <= expected[1]))
         suffix = ""
         if expected[0] == expected[1]:
@@ -61,7 +62,7 @@ class ArityError(EvalError):
             suffix = f"at least {expected[0]}"
         else:
             suffix = f"{expected[0]} to {expected[1]}"
-        super().__init__(f"too {'few' if got < expected[0] else 'many'} operands in {where.render()}. expected {suffix}") 
+        super().__init__(f"too {'few' if got < expected[0] else 'many'} operands for {operator}. expected {suffix}") 
 
 
 class InvalidForm(EvalError):

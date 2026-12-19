@@ -1,7 +1,7 @@
 from .environment import Environment
 from .datatypes import DataType, Unspecified, scheme_eqv_key
 from .evaluator import scheme_evaluate, scheme_evaluate_seq, TailEval, TailCall, TailApply
-from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, make_list, is_list, Vector
+from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, make_list, Vector
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
 from .datatypes.applicable import Applicable, Procedure, Macro
@@ -40,14 +40,10 @@ def special_form(name):
     return reg
 
 
-def _ensure_args(min: int, max: int | None, got) -> list[DataType]:
-    if isinstance(got, list):
-        lst = got
-    else:
-        lst = list_to_python_list(ensure_list(got, nullable=True))
-    if len(lst) < min or (max is not None and len(lst) > max):
-        raise ArityError((min, max), len(lst), make_list(got) if isinstance(got, list) else got)
-    return lst
+def _ensure_args(min: int, max: int | None, got: list[DataType], formname: str) -> list[DataType]:
+    if len(got) < min or (max is not None and len(got) > max):
+        raise ArityError((min, max), len(got), formname)
+    return got
 
 
 def _is_aux_keyword(env: Environment, val: DataType, name: str) -> bool:
@@ -67,7 +63,7 @@ class _LambdaProcedure(Procedure):
             params = self.param_rest
         else:
             params = f"({' '.join(self.parameters)})"
-        return f"(lambda {params} {self.body.render()[1:-1]})"
+        return f"#<lambda {params}>"
 
 
 class _EvaluateUninitialized(Exception):
@@ -104,13 +100,13 @@ class _UninitGuardEnv(Environment):
 
 @special_form("define")
 def _sf_define(env: Environment, ops: list[DataType]) -> Unspecified:
-    _ensure_args(2, None, ops)
+    _ensure_args(2, None, ops, "define")
     sign = ops[0]
     if isinstance(sign, Pair):
         name = Symbol.ensure_symbol(sign.fst).name
         val = _sf_lambda(env, [sign.snd] + ops[1:])
     else:
-        _ensure_args(2, 2, ops)
+        _ensure_args(2, 2, ops, "define")
         name = Symbol.ensure_symbol(sign).name
         val = scheme_evaluate(env, ops[1])
     env.bind_value(name, val)
@@ -118,7 +114,7 @@ def _sf_define(env: Environment, ops: list[DataType]) -> Unspecified:
 
 @special_form("define-macro")
 def _sf_define_macro(env: Environment, ops: list[DataType]) -> Unspecified:
-    _ensure_args(2, None, ops)
+    _ensure_args(2, None, ops, "define-macro")
     sign = ops[0]
     if not isinstance(sign, Pair):
         raise InvalidForm("invalid signature")
@@ -131,7 +127,7 @@ def _sf_define_macro(env: Environment, ops: list[DataType]) -> Unspecified:
 
 @special_form("lambda")
 def _sf_lambda(env: Environment, ops: list[DataType]) -> _LambdaProcedure:
-    _ensure_args(2, None, ops)
+    _ensure_args(2, None, ops, "lambda")
     if not isinstance(ops[0], (Pair, Nil, Symbol)):
         raise InvalidForm("invalid signature")
 
@@ -139,12 +135,12 @@ def _sf_lambda(env: Environment, ops: list[DataType]) -> _LambdaProcedure:
 
 @special_form("quote")
 def _sf_quote(env: Environment, ops: list[DataType]) -> DataType:
-    _ensure_args(1, 1, ops)
+    _ensure_args(1, 1, ops, "quote")
     return ops[0]
 
 @special_form("set!")
 def _sf_sete(env: Environment, ops: list[DataType]) -> Unspecified:
-    _ensure_args(2, 2, ops)
+    _ensure_args(2, 2, ops, "set!")
     var = Symbol.ensure_symbol(ops[0])
     bind_env = Environment.where(env, var.name)
     if bind_env is None:
@@ -155,7 +151,7 @@ def _sf_sete(env: Environment, ops: list[DataType]) -> Unspecified:
 
 @special_form("if")
 def _sf_if(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(2, 3, ops)
+    _ensure_args(2, 3, ops, "if")
     if Boolean.predicate(scheme_evaluate(env, ops[0])):
         return TailEval(env, ops[1])
     else:
@@ -165,7 +161,7 @@ def _sf_if(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("cond")
 def _sf_cond(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(1, None, ops)
+    _ensure_args(1, None, ops, "cond")
     place = 0
     for place, clause in enumerate(ops):
         clause = list_to_python_list(ensure_list(clause, nullable=False))
@@ -189,7 +185,7 @@ def _sf_cond(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("case")
 def _sf_case(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(2, None, ops)
+    _ensure_args(2, None, ops, "case")
     key_expr = ops[0]
     clauses = ops[1:]
     key = scheme_evaluate(env, key_expr)
@@ -218,7 +214,7 @@ def _sf_case(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("and")
 def _sf_and(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(0, None, ops)
+    _ensure_args(0, None, ops, "and")
     if not ops:
         return Boolean(True)
     for e in ops[:-1]:
@@ -229,7 +225,7 @@ def _sf_and(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("or")
 def _sf_or(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(0, None, ops)
+    _ensure_args(0, None, ops, "or")
     if not ops:
         return Boolean(False)
     for e in ops[:-1]:
@@ -240,13 +236,15 @@ def _sf_or(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("let")
 def _sf_let(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(2, None, ops)
+    _ensure_args(2, None, ops, "let")
     bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
     body = ops[1:]
     new_env = Environment(env)
     seen_name = set()
     for binding_raw in bindings:
-        binding = _ensure_args(2, 2, binding_raw)
+        binding = list_to_python_list(ensure_list(binding_raw, nullable=True))
+        if len(binding) != 2:
+            raise InvalidForm("binding must have a length of 2")
         symbol = Symbol.ensure_symbol(binding[0])
         if symbol.name in seen_name:
             raise InvalidForm("duplicate binding")
@@ -256,7 +254,7 @@ def _sf_let(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("let*")
 def _sf_letS(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(2, None, ops)
+    _ensure_args(2, None, ops, "let*")
     bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
     body = ops[1:]
     cur_env = env
@@ -264,7 +262,9 @@ def _sf_letS(env: Environment, ops: list[DataType]) -> DataType | TailCall:
         cur_env = Environment(env)
     else:
         for binding_raw in bindings:
-            binding = _ensure_args(2, 2, binding_raw)
+            binding = list_to_python_list(ensure_list(binding_raw, nullable=True))
+            if len(binding) != 2:
+                raise InvalidForm("binding must have a length of 2")
             symbol = Symbol.ensure_symbol(binding[0])
             cur_env = Environment(cur_env)
             cur_env.bind_value(symbol.name, scheme_evaluate(cur_env, binding[1]))
@@ -272,13 +272,17 @@ def _sf_letS(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("letrec")
 def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    _ensure_args(2, None, ops)
+    _ensure_args(2, None, ops, "letrec")
     body = ops[1:]
     new_env = _UninitGuardEnv(env)
     seen_name = set()
     evaluated_binding: list[tuple[str, DataType]] = []
-    bindings = [_ensure_args(2, 2, b) for b in list_to_python_list(ensure_list(ops[0], nullable=True))]
-
+    bindings = []
+    for b in list_to_python_list(ensure_list(ops[0], nullable=True)):
+        b_lst = list_to_python_list(ensure_list(b, nullable=True))
+        if len(b_lst) != 2:
+            raise InvalidForm("binding must have a length of 2")
+        bindings.append(b_lst)
     for binding in bindings:
         symbol = Symbol.ensure_symbol(binding[0])
         if symbol.name in seen_name:
@@ -297,7 +301,7 @@ def _sf_letrec(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 
 @special_form("begin")
 def _sf_begin(env: Environment, ops: list[DataType]) -> DataType | TailCall:
-    return scheme_evaluate_seq(env, _ensure_args(1, None, ops), Unspecified())
+    return scheme_evaluate_seq(env, _ensure_args(1, None, ops, "begin"), Unspecified())
 
 
 def _handle_quasi(env: Environment, quoted: DataType, quasi_depth: int) -> DataType:
@@ -311,15 +315,20 @@ def _handle_quasi(env: Environment, quoted: DataType, quasi_depth: int) -> DataT
         return quoted
     
     if _is_aux_keyword(env, quoted.fst, "quasiquote"):
-        lst = _ensure_args(2, 2, quoted)
+        lst = list_to_python_list(ensure_list(quoted, nullable=True))
+        _ensure_args(1, 1, lst[1:], "quasiquote")
         return make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth+1)], immutable=True)
-    if any(_is_aux_keyword(env, quoted.fst, k) for k in ("unquote", "unquote-splicing")):
-        lst = _ensure_args(2, 2, quoted)
+    is_unquote = _is_aux_keyword(env, quoted.fst, "unquote")
+    is_unquote_splicing = _is_aux_keyword(env, quoted.fst, "unquote-splicing")
+    if is_unquote or is_unquote_splicing:
+        lst = list_to_python_list(ensure_list(quoted, nullable=True))
+        _ensure_args(1, 1, lst[1:], "unquote" if is_unquote else "unquote-splicing")
         if quasi_depth == 1:
             return scheme_evaluate(env, lst[1])
         return make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth-1)], immutable=True)
     if isinstance(quoted.fst, Pair) and _is_aux_keyword(env, quoted.fst.fst, "unquote-splicing"):
-        lst = _ensure_args(2, 2, quoted.fst)
+        lst = list_to_python_list(ensure_list(quoted.fst, nullable=True))
+        _ensure_args(1, 1, lst[1:], "unquote-splicing")
         if quasi_depth == 1:
             spliced = list_to_python_list(
                 ensure_list(scheme_evaluate(env, lst[1]), nullable=True)
@@ -343,9 +352,16 @@ def _handle_quasi(env: Environment, quoted: DataType, quasi_depth: int) -> DataT
 
 @special_form("quasiquote")
 def _sf_quasiquote(env: Environment, ops: list[DataType]) -> DataType:
-    quoted = _ensure_args(1, 1, ops)[0]
+    quoted = _ensure_args(1, 1, ops, "quasiquote")[0]
     return _handle_quasi(env, quoted, 1)
 
 @special_form("delay")
 def _sf_delay(env: Environment, ops: list[DataType]) -> DataType:
-    return Promise(env, _ensure_args(1, 1, ops)[0])
+    return Promise(env, _ensure_args(1, 1, ops, "delay")[0])
+
+# @special_form("do")
+# def _sf_do(env: Environment, ops: list[DataType]) -> DataType:
+#     ops = _ensure_args(2, None, ops, "do")
+#     head = ensure_list(ops[0], nullable=True)
+#     test = ensure_list(ops[1], nullable=True)
+#     cmds = ops[2:]
