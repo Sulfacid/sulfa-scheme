@@ -216,7 +216,7 @@ class String(SelfEvaluating):
             self.stored[i] = char.val
 
     def sub(self, start, end) -> String:
-        if not 0 <= start <= end < len(self.stored):
+        if not 0 <= start <= end <= len(self.stored):
             raise InvalidValue("not a valid range [start, end)")
         substr = self.stored[start:end]
         if any(e is None for e in substr):
