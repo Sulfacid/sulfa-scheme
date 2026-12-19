@@ -1,6 +1,6 @@
 from .environment import Environment
 from .datatypes import DataType, Unspecified, scheme_eqv_key
-from .evaluator import scheme_evaluate, scheme_evaluate_seq, TailEval, TailCall, TailApply
+from .evaluator import scheme_evaluate, scheme_evaluate_seq, TailEval, TailCall, TailApply, trampoline
 from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, make_list, Vector
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
@@ -237,10 +237,19 @@ def _sf_or(env: Environment, ops: list[DataType]) -> DataType | TailCall:
 @special_form("let")
 def _sf_let(env: Environment, ops: list[DataType]) -> DataType | TailCall:
     _ensure_args(2, None, ops, "let")
-    bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
-    body = ops[1:]
+    if isinstance(ops[0], Symbol):
+        var = ops[0].name
+        _ensure_args(3, None, ops, "let")
+        bindings = list_to_python_list(ensure_list(ops[1], nullable=True))
+        body = ops[2:]
+    else:
+        var = None
+        bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
+        body = ops[1:]
     new_env = Environment(env)
     seen_name = set()
+    params = []
+    args = []
     for binding_raw in bindings:
         binding = list_to_python_list(ensure_list(binding_raw, nullable=True))
         if len(binding) != 2:
@@ -249,8 +258,19 @@ def _sf_let(env: Environment, ops: list[DataType]) -> DataType | TailCall:
         if symbol.name in seen_name:
             raise InvalidForm("duplicate binding")
         seen_name.add(symbol.name)
-        new_env.bind_value(symbol.name, scheme_evaluate(env, binding[1]))
-    return scheme_evaluate_seq(new_env, body, Unspecified())
+        params.append(symbol)
+        args.append(scheme_evaluate(env, binding[1]))
+    if var is None:
+        for symbol, val in zip(params, args):
+            new_env.bind_value(symbol.name, val)
+        return scheme_evaluate_seq(new_env, body, Unspecified())
+    proc = _LambdaProcedure(
+        make_list(params),
+        cast(Pair, make_list(body)),
+        new_env,
+    )
+    new_env.bind_value(var, proc)
+    return TailApply(env, proc, args)
 
 @special_form("let*")
 def _sf_letS(env: Environment, ops: list[DataType]) -> DataType | TailCall:
@@ -359,9 +379,35 @@ def _sf_quasiquote(env: Environment, ops: list[DataType]) -> DataType:
 def _sf_delay(env: Environment, ops: list[DataType]) -> DataType:
     return Promise(env, _ensure_args(1, 1, ops, "delay")[0])
 
-# @special_form("do")
-# def _sf_do(env: Environment, ops: list[DataType]) -> DataType:
-#     ops = _ensure_args(2, None, ops, "do")
-#     head = ensure_list(ops[0], nullable=True)
-#     test = ensure_list(ops[1], nullable=True)
-#     cmds = ops[2:]
+@special_form("do")
+def _sf_do(env: Environment, ops: list[DataType]) -> DataType | TailCall:
+    ops = _ensure_args(2, None, ops, "do")
+    head = list_to_python_list(ensure_list(ops[0], nullable=True))
+    test_group = list_to_python_list(ensure_list(ops[1], nullable=True))
+    if len(test_group) == 0:
+        raise InvalidForm("no test expression")
+    cmds = ops[2:]
+    seen_group = {}
+    for group in head:
+        group_lst = list_to_python_list(ensure_list(group, nullable=True))
+        if len(group_lst) < 2 or len(group_lst) > 3:
+            raise InvalidForm("a variable group must have a length of 2 or 3")
+        var = Symbol.ensure_symbol(group_lst[0])
+        init = group_lst[1]
+        step = group_lst[2] if group_lst[2:] else None
+        if var.name in seen_group:
+            raise InvalidForm("duplicate variable name")
+        seen_group[var.name] = (init, step)
+    new_env = Environment(env)
+    for name, (init, _) in seen_group.items():
+        new_env.bind_value(name, scheme_evaluate(env, init))
+    while(not Boolean.predicate(scheme_evaluate(new_env, test_group[0]))):
+        trampoline(scheme_evaluate_seq(new_env, cmds, Unspecified()))
+        step_pairs = []
+        for name, (_, step) in seen_group.items():
+            if step is None:
+                continue
+            step_pairs.append((name, scheme_evaluate(new_env, step)))
+        for name, val in step_pairs:
+            new_env.bind_value(name, val)
+    return scheme_evaluate_seq(new_env, test_group[1:], Unspecified())

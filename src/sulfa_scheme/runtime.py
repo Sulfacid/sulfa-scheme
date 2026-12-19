@@ -63,7 +63,7 @@ def shell():
             print()
             break
         except KeyboardInterrupt:
-            print("\nKeyboardInterrupt\n")
+            print("\nKeyboardInterrupt")
 
 
 def run_source(filename: str):
@@ -81,4 +81,4 @@ def run_source(filename: str):
     except SchemeError as error:
         report_error(error)
     except KeyboardInterrupt:
-        print("\nKeyboardInterrupt\n")
+        print("\nKeyboardInterrupt")
