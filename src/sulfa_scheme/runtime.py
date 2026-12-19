@@ -67,8 +67,12 @@ def shell():
 
 
 def run_source(filename: str):
-    with open(filename, "r", encoding="utf-8") as file:
-        program = file.read()
+    try:
+        with open(filename, "r", encoding="utf-8") as file:
+            program = file.read()
+    except (OSError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(-1)
     global_env = scheme_init()
     try:
         with _guard_native():
