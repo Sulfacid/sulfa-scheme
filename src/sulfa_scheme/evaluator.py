@@ -1,5 +1,6 @@
 from __future__ import annotations
 from .environment import Environment
+from .exception import NATIVE_ERRORS, translate_native
 from typing import TYPE_CHECKING
 
 
@@ -42,14 +43,17 @@ class TailApply(TailCall):
 def trampoline(result: DataType | TailCall):
     frames = []
     try:
-        while True:
-            while isinstance(result, TailCall):
-                if result.has_hook:
-                    frames.append(result)
-                result = result.next()
-            if not frames:
-                return result
-            result = frames.pop().on_return(result)
+        try:
+            while True:
+                while isinstance(result, TailCall):
+                    if result.has_hook:
+                        frames.append(result)
+                    result = result.next()
+                if not frames:
+                    return result
+                result = frames.pop().on_return(result)
+        except NATIVE_ERRORS as exc:
+            raise translate_native(exc) from exc
     except BaseException:
         for frame in reversed(frames):
             frame.on_error()
@@ -57,11 +61,17 @@ def trampoline(result: DataType | TailCall):
 
 
 def scheme_evaluate(env: Environment, val: DataType) -> DataType:
-    return trampoline(val.evaluate(env))
+    try:
+        return trampoline(val.evaluate(env))
+    except NATIVE_ERRORS as exc:
+        raise translate_native(exc) from exc
 
 
 def scheme_apply(env: Environment, procedure: DataType, args: list[DataType]) -> DataType:
-    return trampoline(procedure.apply(env, args))
+    try:
+        return trampoline(procedure.apply(env, args))
+    except NATIVE_ERRORS as exc:
+        raise translate_native(exc) from exc
 
 
 def scheme_evaluate_seq(env: Environment, lst: list[DataType], empty_val: DataType) -> DataType | TailCall:
@@ -73,9 +83,15 @@ def scheme_evaluate_seq(env: Environment, lst: list[DataType], empty_val: DataTy
 
 
 def scheme_render(val: DataType) -> str:
-    return val.render()
+    try:
+        return val.render()
+    except NATIVE_ERRORS as exc:
+        raise translate_native(exc) from exc
 
 
 def scheme_display(val: DataType) -> str:
-    return val.display()
+    try:
+        return val.display()
+    except NATIVE_ERRORS as exc:
+        raise translate_native(exc) from exc
 

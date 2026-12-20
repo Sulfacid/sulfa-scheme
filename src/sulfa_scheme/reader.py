@@ -3,7 +3,7 @@ from .datatypes.text import Symbol, String, Character
 from .datatypes.boolean import Boolean
 from .datatypes.container import Pair, Nil, Vector, make_list_except_end
 from .datatypes.io import EofObject
-from .exception import InvalidSyntax, UnclosedError
+from .exception import InvalidSyntax, UnclosedError, guard_native
 from .parse_number import parse_number
 from .streams import InputStream, StringInputStream
 
@@ -280,14 +280,14 @@ def _iter_tokens(reader: InputStream):
         else:
             yield lex_atom(reader)
 
-
+@guard_native
 def read_one(reader: InputStream) -> DataType:
     parser = TokenBuffer(_iter_tokens(reader))
     if parser.eof():
         return EofObject()
     return parse_expr(parser)
 
-
+@guard_native
 def read_all(reader: InputStream) -> list[DataType]:
     res: list[DataType] = []
     while True:
@@ -296,10 +296,10 @@ def read_all(reader: InputStream) -> list[DataType]:
             return res
         res.append(datum)
 
-
+@guard_native
 def scheme_read(text) -> list[DataType]:
     return read_all(StringInputStream(text))
 
-
+@guard_native
 def scheme_read_one(text: str) -> DataType:
     return read_one(StringInputStream(text))

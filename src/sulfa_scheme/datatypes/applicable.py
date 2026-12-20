@@ -1,5 +1,5 @@
 from . import SelfEvaluating, Unspecified
-from ..evaluator import scheme_evaluate_seq, scheme_evaluate, TailEval, TailApply, trampoline
+from ..evaluator import scheme_evaluate_seq, scheme_evaluate, scheme_render, TailEval, TailApply, trampoline
 from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
@@ -39,7 +39,7 @@ class Applicable(SelfEvaluating):
         new_env = Environment(self.parent_env)
         if len(self.parameters) > len(arguments) or \
             self.param_rest is None and len(self.parameters) < len(arguments):
-            raise ArityError((len(self.parameters), len(self.parameters) if self.param_rest is None else None), len(arguments), self.render())
+            raise ArityError((len(self.parameters), len(self.parameters) if self.param_rest is None else None), len(arguments), scheme_render(self))
         
         for p, a in zip(self.parameters, arguments[:len(self.parameters)]):
             new_env.bind_value(p, a)

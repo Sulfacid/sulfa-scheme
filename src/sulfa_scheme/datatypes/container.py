@@ -1,7 +1,6 @@
 from . import DataType, SelfEvaluating
 from .. import trace
 from ..exception import TypeMismatch, VectorNotEvaluable, Immutable, AccessToUninitialized, InvalidValue
-from ..exception import NATIVE_ERRORS, translate_native
 
 
 from typing import cast
@@ -43,8 +42,6 @@ class Pair(DataType):
             assert isinstance(self.snd, (Nil, Pair))
             operator = self.fst._evaluate_operator(env)
             return operator.call(env, list_to_python_list(self.snd))
-        except NATIVE_ERRORS as exc:
-            raise translate_native(exc) from exc
         finally:
             trace.pop()
 

@@ -7,10 +7,39 @@ if TYPE_CHECKING:
     from .datatypes import DataType
 
 
+def _render_value(val) -> str:
+    from .evaluator import scheme_render
+    try:
+        return scheme_render(val)
+    except Exception:
+        return f"<{getattr(val, 'TYPENAME', 'unrenderable')}>"
+
+
 class SchemeError(Exception):
     def __init__(self, *args):
         super().__init__(*args)
         self.frames = trace.snapshot()
+
+    def desc(self) -> str:
+        lines = []
+        if self.frames:
+            lines.append("TRACEBACK:")
+        if len(self.frames) > 10:
+            for expr in self.frames[:5]:
+                lines.append(self._render_trace(expr))
+            for _ in range(3):
+                lines.append("\t.")
+            for expr in self.frames[-5:]:
+                lines.append(self._render_trace(expr))
+        else:
+            for expr in self.frames:
+                lines.append(self._render_trace(expr))
+        lines.append("ERROR: " + str(self))
+        return "\n".join(lines)
+
+    @staticmethod
+    def _render_trace(expr: DataType) -> str:
+        return "\tat " + _render_value(expr)
 
 
 class ReadError(SchemeError):
@@ -33,7 +62,7 @@ class EvalError(SchemeError):
 
 class NotCallable(EvalError):
     def __init__(self, val: DataType):
-        super().__init__(f"{val.render()} is not callable")
+        super().__init__(f"{_render_value(val)} is not callable")
 
 
 class UnknownIdentifier(EvalError):
@@ -44,7 +73,7 @@ class UnknownIdentifier(EvalError):
 class TypeMismatch(EvalError):
     def __init__(self, expected: str, got: DataType):
         # infix = got.TYPENAME + " " if show_actual_type else ""
-        super().__init__(f"expected {expected}, but got {got.render()}")
+        super().__init__(f"expected {expected}, but got {_render_value(got)}")
 
 
 class NumberError(EvalError):
@@ -87,7 +116,7 @@ class AccessToUninitialized(EvalError):
 
 class VectorNotEvaluable(EvalError):
     def __init__(self, val: DataType):
-        super().__init__(f"vector is not evaluable, use (quote {val.render()})")
+        super().__init__(f"vector is not evaluable, use (quote {_render_value(val)})")
 
 
 class FileError(EvalError):
@@ -110,3 +139,12 @@ def translate_native(exc: Exception) -> SchemeError:
     if isinstance(exc, MemoryError):
         return ResourceError("out of memory")
     return ResourceError("max recursion depth")
+
+
+def guard_native(fn):
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except NATIVE_ERRORS as exc:
+            raise translate_native(exc) from exc
+    return wrapper
