@@ -1,6 +1,7 @@
 import platform
 
-from . import builtin_proc, io
+from . import builtin_proc
+from .. import io_context
 from .. import __version__
 from ..datatypes import Unspecified
 from ..datatypes.text import String
@@ -28,5 +29,5 @@ def _builtin_version(env) -> String:
 
 @builtin_proc("about", 0, 0)
 def _builtin_about(env) -> Unspecified:
-    io.write_current_output(about_text())
+    io_context.write_current_output(about_text())
     return Unspecified()

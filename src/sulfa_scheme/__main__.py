@@ -1,8 +1,10 @@
-from . import runtime, __version__
+from . import cli, __version__
 import sys
 
 
 def main():
+    if hasattr(sys, "set_int_max_str_digits"):
+        sys.set_int_max_str_digits(0)
     interactive = False
     script = None
     for arg in sys.argv[1:]:
@@ -17,12 +19,13 @@ def main():
             print(f"sulfa-scheme: unexpected argument: {arg}", file=sys.stderr)
             sys.exit(2)
     show_banner = interactive or sys.stdin.isatty()
-    if script is not None:
-        env = runtime.run_source(script)
-        if interactive:
-            runtime.shell(show_banner=show_banner, global_env=env)
+    if interactive:
+        cli.shell(show_banner=show_banner, script=script)
     else:
-        runtime.shell(show_banner=show_banner)
+        if script is not None:
+            cli.run_source(script=script)
+        else:
+            cli.shell(show_banner=show_banner)
 
 
 if __name__ == "__main__":

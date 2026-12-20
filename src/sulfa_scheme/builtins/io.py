@@ -5,41 +5,10 @@ from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject
 from ..datatypes.text import Character, String
 from ..reader import read_one, read_all
-from ..streams import StdInputStream, StdOutputStream, FileInputStream, FileOutputStream
+from ..streams import FileInputStream, FileOutputStream
 from ..environment import Environment
+from ..io_context import current_input, current_output, use_ports
 
-
-from contextvars import ContextVar
-from contextlib import contextmanager
-
-
-_default_input = InputPort(StdInputStream())
-_default_output = OutputPort(StdOutputStream())
-
-_current_input: ContextVar[InputPort] = ContextVar("current_input", default=_default_input)
-_current_output: ContextVar[OutputPort] = ContextVar("current_output", default=_default_output)
-
-def current_input() -> InputPort:
-    return _current_input.get()
-
-def current_output() -> OutputPort:
-    return _current_output.get()
-
-def write_current_output(text: str) -> None:
-    current_output().stream.write_str(text)
-
-@contextmanager
-def use_ports(input_port=None, output_port=None):
-    tokens = []
-    if input_port is not None:
-        tokens.append((_current_input, _current_input.set(input_port)))
-    if output_port is not None:
-        tokens.append((_current_output, _current_output.set(output_port)))
-    try:
-        yield
-    finally:
-        for var, token in reversed(tokens):
-            var.reset(token)
 
 
 @builtin_proc("input-port?", 1, 1)
@@ -161,21 +130,19 @@ def _builtin_call_with_output_file(env, filename, proc) -> DataType:
 @builtin_proc("with-input-from-file", 2, 2)
 def _builtin_with_input_from_file(env, filename, thunk) -> DataType:
     port = _builtin_open_input_file(env, filename)
-    token = _current_input.set(port)
     try:
-        return scheme_apply(env, thunk, [])
+        with use_ports(input_port=port):
+            return scheme_apply(env, thunk, [])
     finally:
-        _current_input.reset(token)
         port.stream.close()
 
 @builtin_proc("with-output-to-file", 2, 2)
 def _builtin_with_output_to_file(env, filename, thunk) -> DataType:
     port = _builtin_open_output_file(env, filename)
-    token = _current_output.set(port)
     try:
-        return scheme_apply(env, thunk, [])
+        with use_ports(output_port=port):
+            return scheme_apply(env, thunk, [])
     finally:
-        _current_output.reset(token)
         port.stream.close()
 
 def _root_env(env: Environment) -> Environment:
