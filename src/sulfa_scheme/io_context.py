@@ -18,7 +18,7 @@ def current_input() -> InputPort:
 def current_output() -> OutputPort:
     port = _current_output.get()
     if port is None:
-        raise RuntimeError("no current input port: evaluate via Interpreter or use_ports()")
+        raise RuntimeError("no current output port: evaluate via Interpreter or use_ports()")
     return port
 
 def write_current_output(text: str) -> None:

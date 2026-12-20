@@ -11,16 +11,12 @@ from . import trace, io_context
 from .streams import InputStream, OutputStream, StdInputStream, StdOutputStream
 
 from dataclasses import dataclass
+from contextlib import contextmanager
 
 
 @dataclass
-class EvalResult:
-    """Result of one scheme evaluation.
-    
-    - `value`: the last evaluated value on success and `None` on error.
-    - `error`: the raised `SchemeError`, or `None` on success.
-    """
-    value: DataType | None = None
+class ErrorScope:
+    """Errors captured by Interpreter.catch_scheme_errors()."""
     error: SchemeError | None = None
 
     @property
@@ -36,7 +32,10 @@ class Interpreter:
         interp = Interpreter(input_stream=..., output_stream=...)
         interp.exclude_builtin("exit")
         interp.boot()
-        result = interp.try_eval_source("(+ 1 1)")
+        exprs = interp.read("(+ 1 1)")
+        results = [interp.eval(expr) for expr in exprs]
+        for result in results:
+            print(interp.render(result))
     
     Each instance owns its global environment, builtin configuration and I/O ports.
     Configuration methods must be called before `boot()`.
@@ -108,26 +107,32 @@ class Interpreter:
         self.global_env = env
         self.booted = True
 
-    def eval_source(self, source: str) -> DataType:
+    def read(self, source: str) -> list[DataType]:
         self._ensure_booted()
         assert self.global_env is not None
         with trace.context(), io_context.use_ports(self._input_port, self._output_port):
-            res: DataType = Unspecified()
-            for expr in scheme_read(source):
-                res = scheme_evaluate(self.global_env, expr)
-            return res
+            return scheme_read(source)
 
-    def eval_datum(self, datum: DataType) -> DataType:
+    def eval(self, datum: DataType) -> DataType:
         self._ensure_booted()
         assert self.global_env is not None
         with trace.context(), io_context.use_ports(self._input_port, self._output_port):
             return scheme_evaluate(self.global_env, datum)
 
-    def try_eval_source(self, source: str) -> EvalResult:
-        try:
-            return EvalResult(value=self.eval_source(source))
-        except SchemeError as error:
-            return EvalResult(error=error)
+    def render(self, res: DataType) -> str:
+        self._ensure_booted()
+        assert self.global_env is not None
+        return scheme_render(res)
 
-    def render(self, value: DataType) -> str:
-        return scheme_render(value)
+    @contextmanager
+    def catch_scheme_errors(self):
+        """Capture a SchemeError raised inside the block.
+
+        KeyboardInterrupt, SystemExit, RuntimeError and other Python errors
+        are not captured.
+        """
+        scope = ErrorScope()
+        try:
+            yield scope
+        except SchemeError as error:
+            scope.error = error

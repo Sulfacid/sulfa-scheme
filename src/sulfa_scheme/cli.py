@@ -28,15 +28,18 @@ def shell(show_banner: bool = False, script: str | None = None):
         try:
             read = input("scm> ")
             while True:
-                res = interp.try_eval_source(read)
-                if not res.ok and isinstance(res.error, UnclosedError):
-                    read += "\n" + input("...> ")
-                else:
-                    break
-            if res.ok:
-                _shell_display(cast(DataType, res.value))
-            else:
-                _report_error(cast(SchemeError, res.error))
+                with interp.catch_scheme_errors() as scope:
+                    exprs = interp.read(read)
+
+                    for expr in exprs:
+                        _shell_display(interp.eval(expr))
+                if not scope.ok:
+                    if isinstance(scope.error, UnclosedError):
+                        read += "\n" + input("...> ")
+                        continue
+                    else:
+                        _report_error(cast(SchemeError, scope.error))
+                break
         except EOFError:
             print()
             break
@@ -58,8 +61,11 @@ def _do_run_source(script: str, interp: Interpreter):
         print(exc, file=sys.stderr)
         sys.exit(-1)
     try:
-        res = interp.try_eval_source(program)
-        if not res.ok:
-            _report_error(cast(SchemeError, res.error))
+        with interp.catch_scheme_errors() as scope:
+            exprs = interp.read(program)
+            for expr in exprs:
+                interp.eval(expr)
+        if not scope.ok:
+            _report_error(cast(SchemeError, scope.error))
     except KeyboardInterrupt:
         print("\nKeyboardInterrupt")

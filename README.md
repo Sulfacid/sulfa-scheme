@@ -59,16 +59,23 @@ interp = Interpreter(
 interp.exclude_builtin("exit", "load")
 interp.boot()
 
-res = interp.try_eval_source('(display "hello") (+ 1 2)')
-if res.ok:
-    print(interp.render(res.value))  # 3
-    print(out.getvalue())            # hello
+values = []
+with interp.catch_scheme_errors() as scope:
+    for expr in interp.read('(display "hello") (+ 1 2)'):
+        values.append(interp.eval(expr))
+
+if scope.ok:
+    print(interp.render(values[-1]))  # 3
+    print(out.getvalue())             # hello
 else:
-    print(res.error.desc())
+    print(scope.error.desc())
 ```
 
-- `Interpreter` is created unbooted. Call `exclude_builtin` / `install_builtin` before `boot()`, 
-  then evaluate with `eval_source` / `eval_datum`.
-- `eval_source` / `eval_datum` raise `SchemeError`; `try_eval_source` captures it in an `EvalResult`.
+- `Interpreter` is created unbooted. Call `exclude_builtin` / `install_builtin` before `boot()`.
+- `read(source)` parses Scheme source into top-level datums; 
+  `eval(datum)` evaluates one datum; 
+  `render(value)` converts a value to its external representation.
+- `read` / `eval` raise `SchemeError`. `catch_scheme_errors()` captures a `SchemeError` into an `ErrorScope`; 
+  other exceptions such as `KeyboardInterrupt` are not captured.
 - `input_stream` / `output_stream` are Python-level `InputStream` / `OutputStream` objects;
   Scheme ports are created internally per evaluation.
