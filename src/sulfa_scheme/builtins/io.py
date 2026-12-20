@@ -9,12 +9,37 @@ from ..streams import StdInputStream, StdOutputStream, FileInputStream, FileOutp
 from ..environment import Environment
 
 
-_current_input: InputPort = InputPort(StdInputStream())
-_current_output: OutputPort = OutputPort(StdOutputStream())
+from contextvars import ContextVar
+from contextlib import contextmanager
 
+
+_default_input = InputPort(StdInputStream())
+_default_output = OutputPort(StdOutputStream())
+
+_current_input: ContextVar[InputPort] = ContextVar("current_input", default=_default_input)
+_current_output: ContextVar[OutputPort] = ContextVar("current_output", default=_default_output)
+
+def current_input() -> InputPort:
+    return _current_input.get()
+
+def current_output() -> OutputPort:
+    return _current_output.get()
 
 def write_current_output(text: str) -> None:
-    _current_output.stream.write_str(text)
+    current_output().stream.write_str(text)
+
+@contextmanager
+def use_ports(input_port=None, output_port=None):
+    tokens = []
+    if input_port is not None:
+        tokens.append((_current_input, _current_input.set(input_port)))
+    if output_port is not None:
+        tokens.append((_current_output, _current_output.set(output_port)))
+    try:
+        yield
+    finally:
+        for var, token in reversed(tokens):
+            var.reset(token)
 
 
 @builtin_proc("input-port?", 1, 1)
@@ -27,22 +52,22 @@ def _builtin_is_output_port(env, op) -> Boolean:
 
 @builtin_proc("current-input-port", 0, 0)
 def _builtin_current_input(env) -> InputPort:
-    return _current_input
+    return current_input()
 
 @builtin_proc("current-output-port", 0, 0)
 def _builtin_current_output(env) -> OutputPort:
-    return _current_output
+    return current_output()
 
 @builtin_proc("read", 0, 1)
 def _builtin_read(env, port=None) -> DataType:
     if port is None:
-        port = _current_input
+        port = current_input()
     return read_one(InputPort.ensure_input(port).stream)
 
 @builtin_proc("read-char", 0, 1)
 def _builtin_read_char(env, port=None) -> Character | EofObject:
     if port is None:
-        port = _current_input
+        port = current_input()
     res = InputPort.ensure_input(port).stream.read_char()
     if res is None:
         return EofObject()
@@ -51,7 +76,7 @@ def _builtin_read_char(env, port=None) -> Character | EofObject:
 @builtin_proc("peek-char", 0, 1)
 def _builtin_peek_char(env, port=None) -> Character | EofObject:
     if port is None:
-        port = _current_input
+        port = current_input()
     res = InputPort.ensure_input(port).stream.peek_char()
     if res is None:
         return EofObject()
@@ -64,34 +89,34 @@ def _builtin_is_eof(env, op) -> Boolean:
 @builtin_proc("char-ready?", 0, 1)
 def _builtin_is_char_ready(env, port=None) -> Boolean:
     if port is None:
-        port = _current_input
+        port = current_input()
     return Boolean(InputPort.ensure_input(port).stream.ready())
 
 @builtin_proc("write", 1, 2)
 def _builtin_write(env, obj, port=None) -> Unspecified:
     if port is None:
-        port = _current_output
+        port = current_output()
     OutputPort.ensure_output(port).stream.write_str(scheme_render(obj))
     return Unspecified()
 
 @builtin_proc("write-char", 1, 2)
 def _builtin_write_char(env, char, port=None) -> Unspecified:
     if port is None:
-        port = _current_output
+        port = current_output()
     OutputPort.ensure_output(port).stream.write_str(Character.ensure_char(char).val)
     return Unspecified()
 
 @builtin_proc("display", 1, 2)
 def _builtin_display(env, obj, port=None) -> Unspecified:
     if port is None:
-        port = _current_output
+        port = current_output()
     OutputPort.ensure_output(port).stream.write_str(scheme_display(obj))
     return Unspecified()
 
 @builtin_proc("newline", 0, 1)
 def _builtin_newline(env, port=None) -> Unspecified:
     if port is None:
-        port = _current_output
+        port = current_output()
     OutputPort.ensure_output(port).stream.write_str("\n")
     return Unspecified()
 
@@ -135,26 +160,22 @@ def _builtin_call_with_output_file(env, filename, proc) -> DataType:
 
 @builtin_proc("with-input-from-file", 2, 2)
 def _builtin_with_input_from_file(env, filename, thunk) -> DataType:
-    global _current_input
-    old = _current_input
     port = _builtin_open_input_file(env, filename)
-    _current_input = port
+    token = _current_input.set(port)
     try:
         return scheme_apply(env, thunk, [])
     finally:
-        _current_input = old
+        _current_input.reset(token)
         port.stream.close()
 
 @builtin_proc("with-output-to-file", 2, 2)
 def _builtin_with_output_to_file(env, filename, thunk) -> DataType:
-    global _current_output
-    old = _current_output
     port = _builtin_open_output_file(env, filename)
-    _current_output = port
+    token = _current_output.set(port)
     try:
         return scheme_apply(env, thunk, [])
     finally:
-        _current_output = old
+        _current_output.reset(token)
         port.stream.close()
 
 def _root_env(env: Environment) -> Environment:

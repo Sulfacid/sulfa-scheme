@@ -1,14 +1,38 @@
-_frames: list[object] = []
+from contextvars import ContextVar
+from contextlib import contextmanager
+
+_frames: ContextVar[list[object]] = ContextVar("trace_frames")
+
+
+def _current() -> list[object]:
+    try:
+        return _frames.get()
+    except LookupError:
+        frames: list[object] = []
+        _frames.set(frames)
+        return frames
+
+
+@contextmanager
+def context():
+    token = _frames.set([])
+    try:
+        yield
+    finally:
+        _frames.reset(token)
 
 
 def push(expr) -> None:
-    _frames.append(expr)
+    _current().append(expr)
 
 def pop() -> None:
-    _frames.pop()
+    _current().pop()
 
 def snapshot() -> tuple:
-    return tuple(_frames)
+    try:
+        return tuple(_frames.get())
+    except LookupError:
+        return ()
 
 def clear() -> None:
-    _frames.clear()
+    _current().clear()
