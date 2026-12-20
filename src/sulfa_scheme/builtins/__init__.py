@@ -38,4 +38,4 @@ class _BuiltinProcedure(Procedure):
         return f"#[{self.name}]"
 
 
-from . import equivalence, number, container, text, boolean, control, math, io
+from . import equivalence, number, container, text, boolean, control, math, io, meta

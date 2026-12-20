@@ -57,5 +57,5 @@ def _builtin_foreach(env, proc, *ops) -> Unspecified:
     return Unspecified()
 
 @builtin_proc("force", 1, 1)
-def _builtin_force(env, promise) -> DataType:
+def _builtin_force(env, promise) -> DataType | TailCall:
     return Promise.ensure_promise(promise).force()

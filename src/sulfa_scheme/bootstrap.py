@@ -6,7 +6,8 @@ from .special_forms import load_special_forms
 import sys
 
 
-sys.set_int_max_str_digits(0)
+if hasattr(sys, "set_int_max_str_digits"):
+    sys.set_int_max_str_digits(0)
 
 def scheme_init() -> Environment:
     """load special forms and builtins and return a global environment"""

@@ -3,6 +3,7 @@ from .reader import scheme_read
 from .datatypes import DataType, Unspecified
 from .evaluator import scheme_evaluate, scheme_render
 from .exception import SchemeError, UnclosedError, translate_native, NATIVE_ERRORS
+from . import __version__
 
 
 import sys
@@ -42,8 +43,11 @@ def _guard_native():
         raise translate_native(exc) from exc
 
 
-def shell():
-    global_env = scheme_init()
+def shell(show_banner=False, global_env=None):
+    if show_banner:
+        print(f"Sulfa Scheme (Acidified) {__version__}\nType (about) for more information.")
+    if global_env is None:
+        global_env = scheme_init()
     while True:
         try:
             with _guard_native():
@@ -66,14 +70,15 @@ def shell():
             print("\nKeyboardInterrupt")
 
 
-def run_source(filename: str):
+def run_source(filename: str, global_env=None):
     try:
         with open(filename, "r", encoding="utf-8") as file:
             program = file.read()
     except (OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         sys.exit(-1)
-    global_env = scheme_init()
+    if global_env is None:
+        global_env = scheme_init()
     try:
         with _guard_native():
             for expr in scheme_read(program):
@@ -82,3 +87,4 @@ def run_source(filename: str):
         report_error(error)
     except KeyboardInterrupt:
         print("\nKeyboardInterrupt")
+    return global_env

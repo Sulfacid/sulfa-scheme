@@ -176,8 +176,8 @@ def _builtin_denominator(env, op) -> Number:
 def _builtin_floor(env, op) -> Number:
     return Number.ensure_number(op).floor()
 
-@builtin_proc("ceil", 1, 1)
-def _builtin_ceil(env, op) -> Number:
+@builtin_proc("ceiling", 1, 1)
+def _builtin_ceiling(env, op) -> Number:
     return Number.ensure_number(op).ceil()
 
 @builtin_proc("round", 1, 1)

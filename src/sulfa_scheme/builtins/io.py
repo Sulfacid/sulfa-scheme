@@ -13,6 +13,10 @@ _current_input: InputPort = InputPort(StdInputStream())
 _current_output: OutputPort = OutputPort(StdOutputStream())
 
 
+def write_current_output(text: str) -> None:
+    _current_output.stream.write_str(text)
+
+
 @builtin_proc("input-port?", 1, 1)
 def _builtin_is_input_port(env, op) -> Boolean:
     return Boolean(isinstance(op, InputPort))
