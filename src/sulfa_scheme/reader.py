@@ -160,8 +160,9 @@ def _parse_false(matched: re.Match):
     return Boolean(False)
 
 
-_LETTER = r"[a-z]"
-_DIGIT = r"[0-9]"
+_EMOJI = r"\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF"
+_LETTER = rf"(?:[^\W\d_]|[{_EMOJI}])"
+_DIGIT = r"\d"
 _SPECIAL_INITIAL = rf"[{re.escape("!$%&\\*/:<=>?^_~")}]"
 _INITIAL = rf"(?:{_LETTER}|{_SPECIAL_INITIAL})"
 _SPECIAL_SUBSEQUENT = r"(?:\+|\-|\.|@)"
