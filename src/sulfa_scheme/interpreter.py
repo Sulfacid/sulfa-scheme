@@ -85,7 +85,7 @@ class Interpreter:
         Raises RuntimeError if the interpreter has already booted.
         """
         self._ensure_not_booted()
-        bind_builtin(name, datum, self._builtin_table)
+        bind_builtin(name, datum, table=self._builtin_table)
 
     def builtin_proc_installer(self, name: str, min_args: int, max_args: int | None):
         """Return a decorator installing a Python callable as a builtin proc.
@@ -95,14 +95,14 @@ class Interpreter:
         Raises RuntimeError if the interpreter has already booted.
         """
         self._ensure_not_booted()
-        return builtin_proc(name, min_args, max_args, self._builtin_table)
+        return builtin_proc(name, min_args, max_args, table=self._builtin_table)
 
     def boot(self):
         """Initialize the global environment and install builtins/special forms.
         """
         self._ensure_not_booted()
         env = Environment(None)
-        load_builtins(env, self._builtin_table)
+        load_builtins(env, table=self._builtin_table)
         load_special_forms(env)
         self.global_env = env
         self.booted = True
