@@ -18,7 +18,7 @@ class DataType:
     def evaluate(self, env: Environment) -> DataType | TailCall:
         raise NotImplementedError
 
-    def _evaluate_operator(self, env: Environment) -> DataType:
+    def resolve_operator(self, env: Environment) -> DataType:
         return scheme_evaluate(env, self)
 
     def eqv_key(self) -> tuple:

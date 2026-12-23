@@ -20,7 +20,7 @@ class Symbol(DataType):
             raise UnknownIdentifier(self.name)
         return cast(DataType, b.value)
 
-    def _evaluate_operator(self, env):
+    def resolve_operator(self, env):
         b = env.lookup(self.name)
         if b is None:
             raise UnknownIdentifier(self.name)

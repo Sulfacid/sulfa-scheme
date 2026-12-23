@@ -40,7 +40,7 @@ class Pair(DataType):
         try:
             ensure_list(self, nullable=True)
             assert isinstance(self.snd, (Nil, Pair))
-            operator = self.fst._evaluate_operator(env)
+            operator = self.fst.resolve_operator(env)
             return operator.call(env, list_to_python_list(self.snd))
         finally:
             trace.pop()
