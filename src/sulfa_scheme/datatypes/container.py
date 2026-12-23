@@ -1,9 +1,16 @@
 from . import DataType, SelfEvaluating
 from .. import trace
 from ..exception import TypeMismatch, VectorNotEvaluable, Immutable, AccessToUninitialized, InvalidValue
+from ..evaluator import Transition, ResolveOpCtrl, OperatorFrame, KontFrame, ValueCtrl
 
 
-from typing import cast
+from typing import cast, Sequence
+
+
+class TracePopFrame(KontFrame):
+    def resume(self, value):
+        trace.pop()
+        return Transition(ValueCtrl(value), ())
 
 
 class Pair(DataType):
@@ -37,13 +44,12 @@ class Pair(DataType):
 
     def evaluate(self, env):
         trace.push(self)
-        try:
-            ensure_list(self, nullable=True)
-            assert isinstance(self.snd, (Nil, Pair))
-            operator = self.fst.resolve_operator(env)
-            return operator.call(env, list_to_python_list(self.snd))
-        finally:
-            trace.pop()
+        ensure_list(self, nullable=True)
+        assert isinstance(self.snd, (Nil, Pair))
+        return Transition(
+            ResolveOpCtrl(env, self.fst), 
+            (TracePopFrame(), OperatorFrame(env, tuple(list_to_python_list(self.snd))))
+        )
 
     @staticmethod
     def ensure_pair(val: DataType) -> Pair:
@@ -102,7 +108,7 @@ class Nil(SelfEvaluating):
         return ("nil",)
 
 
-def make_list(lst: list[DataType], *, immutable: bool = False) -> Pair | Nil:
+def make_list(lst: Sequence[DataType], *, immutable: bool = False) -> Pair | Nil:
     acc = Nil()
     for v in reversed(lst):
         acc = Pair(v, acc, immutable=immutable)
@@ -171,7 +177,7 @@ class Vector(DataType):
         visited.remove(self)
         return f"#({' '.join(rendered)})"
 
-    def evaluate(self, env) -> DataType:
+    def evaluate(self, env):
         raise VectorNotEvaluable(self)
 
     @classmethod

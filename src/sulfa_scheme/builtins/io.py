@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator import scheme_evaluate_seq, scheme_apply, scheme_render, scheme_display, trampoline
+from ..evaluator import scheme_render, scheme_display, KontFrame, make_seq_transition, Transition, ApplyCtrl, EvalCtrl, ValueCtrl
 from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject
 from ..datatypes.text import Character, String
@@ -109,25 +109,29 @@ def _builtin_close_output_port(env, port) -> Unspecified:
     port.stream.close()
     return Unspecified()
 
-@builtin_proc("call-with-input-file", 2, 2)
-def _builtin_call_with_input_file(env, filename, proc) -> DataType:
+
+class _ClosePortFrame(KontFrame):
+    def __init__(self, port: InputPort | OutputPort):
+        self.port = port
+
+    def resume(self, value):
+        self.port.stream.close()
+        return Transition(ValueCtrl(value), ())
+
+    def on_error(self):
+        self.port.stream.close()
+
+@builtin_proc("call-with-input-file", 2, 2, returns_transition=True)
+def _builtin_call_with_input_file(env, filename, proc) -> Transition:
     port = _builtin_open_input_file(env, filename)
-    try:
-        res = scheme_apply(env, proc, [port])
-        return res
-    finally:
-        port.stream.close()
+    return Transition(ApplyCtrl(env, proc, (port, )), (_ClosePortFrame(port), ))
 
-@builtin_proc("call-with-output-file", 2, 2)
-def _builtin_call_with_output_file(env, filename, proc) -> DataType:
+@builtin_proc("call-with-output-file", 2, 2, returns_transition=True)
+def _builtin_call_with_output_file(env, filename, proc) -> Transition:
     port = _builtin_open_output_file(env, filename)
-    try:
-        res = scheme_apply(env, proc, [port])
-        return res
-    finally:
-        port.stream.close()
+    return Transition(ApplyCtrl(env, proc, (port, )), (_ClosePortFrame(port), ))
 
-@builtin_proc("with-input-from-file", 2, 2)
+@builtin_proc("with-input-from-file", 2, 2, returns_transition=True)
 def _builtin_with_input_from_file(env, filename, thunk) -> DataType:
     port = _builtin_open_input_file(env, filename)
     try:
@@ -136,7 +140,7 @@ def _builtin_with_input_from_file(env, filename, thunk) -> DataType:
     finally:
         port.stream.close()
 
-@builtin_proc("with-output-to-file", 2, 2)
+@builtin_proc("with-output-to-file", 2, 2, returns_transition=True)
 def _builtin_with_output_to_file(env, filename, thunk) -> DataType:
     port = _builtin_open_output_file(env, filename)
     try:
@@ -150,13 +154,16 @@ def _root_env(env: Environment) -> Environment:
         env = env.parent
     return env
 
-@builtin_proc("load", 1, 1)
-def _builtin_load(env, filename) -> Unspecified:
+@builtin_proc("load", 1, 1, returns_transition=True)
+def _builtin_load(env, filename) -> Transition:
     stream = FileInputStream(String.ensure_string(filename).content())
     try:
         exprs = read_all(stream)
     finally:
         stream.close()
     target_env = _root_env(env)
-    trampoline(scheme_evaluate_seq(target_env, exprs, Unspecified()))
-    return Unspecified()
+    return make_seq_transition(
+        target_env,
+        tuple(exprs) + (Unspecified(),),
+        Unspecified()
+    )

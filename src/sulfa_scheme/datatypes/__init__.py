@@ -1,6 +1,7 @@
 from ..environment import Environment
 from ..exception import NotCallable
-from ..evaluator import scheme_evaluate, TailCall
+from ..evaluator import Transition, ValueCtrl
+from typing import Sequence
 
 
 class DataType:
@@ -15,11 +16,11 @@ class DataType:
     def display(self) -> str:
         return self.render()
 
-    def evaluate(self, env: Environment) -> DataType | TailCall:
+    def evaluate(self, env: Environment) -> Transition:
         raise NotImplementedError
 
-    def resolve_operator(self, env: Environment) -> DataType:
-        return scheme_evaluate(env, self)
+    def resolve_operator(self, env: Environment) -> Transition:
+        return self.evaluate(env)
 
     def eqv_key(self) -> tuple:
         return ("obj", id(self))
@@ -33,16 +34,16 @@ class DataType:
     def _do_equal(self, other: DataType, seen: set[tuple[int, int]]) -> bool:
         return self is other
 
-    def call(self, env: Environment, operands: list[DataType]) -> DataType | TailCall:
+    def invoke(self, env: Environment, operands: Sequence[DataType]) -> Transition:
         raise NotCallable(self)
 
-    def apply(self, env: Environment, arguments: list[DataType]) -> DataType | TailCall:
+    def apply(self, env: Environment, arguments: Sequence[DataType]) -> Transition:
         raise NotCallable(self)
 
 
 class SelfEvaluating(DataType):
     def evaluate(self, env):
-        return self
+        return Transition(ValueCtrl(self), ())
 
 
 class Unspecified(SelfEvaluating):

@@ -1,5 +1,5 @@
 from . import SelfEvaluating, Unspecified
-from ..evaluator import scheme_evaluate_seq, scheme_evaluate, scheme_render, TailEval, TailApply, trampoline
+from ..evaluator import make_seq_transition, Transition, EvalCtrl, KontFrame, ApplyCtrl, OperandsFrame
 from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
@@ -32,14 +32,14 @@ class Applicable(SelfEvaluating):
         self.body: Pair = body
         self.parent_env: Environment = parent_env
 
-    def call(self, env, operands):
+    def invoke(self, env, operands):
         raise NotImplementedError
 
     def apply(self, env, arguments):
         new_env = Environment(self.parent_env)
         if len(self.parameters) > len(arguments) or \
             self.param_rest is None and len(self.parameters) < len(arguments):
-            raise ArityError((len(self.parameters), len(self.parameters) if self.param_rest is None else None), len(arguments), scheme_render(self))
+            raise ArityError((len(self.parameters), len(self.parameters) if self.param_rest is None else None), len(arguments), self.render())
         
         for p, a in zip(self.parameters, arguments[:len(self.parameters)]):
             new_env.bind_value(p, a)
@@ -47,28 +47,38 @@ class Applicable(SelfEvaluating):
         if self.param_rest is not None:
             new_env.bind_value(self.param_rest, make_list(arguments[len(self.parameters):]))
         
-        return scheme_evaluate_seq(new_env, list_to_python_list(self.body), Unspecified())
+        return make_seq_transition(new_env, list_to_python_list(self.body), Unspecified())
 
 
 class Procedure(Applicable):
     TYPENAME = "procedure"
 
-    def call(self, env, operands):
-        args = [scheme_evaluate(env, op) for op in operands]
-        return TailApply(env, self, args)
+    def invoke(self, env, operands):
+        if operands:
+            return Transition(EvalCtrl(env, operands[0]), (OperandsFrame(env, self, (), tuple(operands[1:])), ))
+        return Transition(ApplyCtrl(env, self, ()), ())
 
     def eqv_key(self):
         return ("procedure", id(self))
 
 
+class _MacroExpandFrame(KontFrame):
+    def __init__(self, env):
+        self.env = env
+
+    def resume(self, value):
+        return Transition(EvalCtrl(self.env, value), ())
+
+
 class Macro(Applicable):
     TYPENAME = "macro"
 
-    def call(self, env, operands):
-        return TailApply(env, self, operands)
+    def invoke(self, env, operands):
+        return Transition(ApplyCtrl(env, self, operands), ())
 
     def apply(self, env, arguments):
-        return TailEval(env, trampoline(super().apply(env, arguments)))
+        transition = super().apply(env, arguments)
+        return Transition(transition.control, (_MacroExpandFrame(env),) + transition.kontframes)
 
     def eqv_key(self):
         return ("macro", id(self))

@@ -1,6 +1,6 @@
 from .environment import Environment
 from .datatypes import DataType, Unspecified, scheme_eqv_key
-from .evaluator import scheme_evaluate, scheme_evaluate_seq, TailEval, TailCall, TailApply, trampoline
+from .evaluator import scheme_evaluate
 from .datatypes.container import list_to_python_list, ensure_list, Pair, Nil, make_list, Vector
 from .datatypes.boolean import Boolean
 from .datatypes.text import Symbol
@@ -26,7 +26,7 @@ class _SpecialForm(Applicable):
         self.name = name
         self.fn = fn
 
-    def call(self, env, operands):
+    def invoke(self, env, operands):
         return self.fn(env, operands)
 
     def evaluate(self, env):
@@ -86,7 +86,7 @@ class _Uninitialized(DataType):
     def render(self) -> str:
         return ""
     
-    def evaluate(self, env) -> DataType:
+    def evaluate(self, env):
         raise _EvaluateUninitialized
 
 

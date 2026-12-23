@@ -1,11 +1,12 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator import scheme_apply, scheme_evaluate, TailApply, TailEval, TailCall
+from ..evaluator import Transition, ApplyCtrl, EvalCtrl, ValueCtrl, KontFrame
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
-from ..datatypes.container import list_to_python_list, ensure_list, make_list
+from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
 from ..datatypes.promise import Promise
 from ..exception import InvalidValue
+from ..environment import Environment
 
 
 import sys
@@ -20,42 +21,60 @@ def _builtin_exit(env) -> Unspecified:
 def _builtin_is_procedure(env, op) -> Boolean:
     return Boolean(isinstance(op, Procedure))
 
-@builtin_proc("apply", 2, None)
-def _builtin_apply(env, *ops) -> TailCall:
+
+@builtin_proc("apply", 2, None, returns_transition=True)
+def _builtin_apply(env, *ops) -> Transition:
     proc = ops[0]
     args = list(ops[1:-1]) + list_to_python_list(ensure_list(ops[-1], nullable=True))
-    return TailApply(env, proc, args)
+    return Transition(ApplyCtrl(env, proc, tuple(args)), ())
 
-@builtin_proc("eval", 1, 1)
-def _builtin_eval(env, op) -> TailCall:
-    return TailEval(env, op)
+@builtin_proc("eval", 1, 1, returns_transition=True)
+def _builtin_eval(env, op) -> Transition:
+    return Transition(EvalCtrl(env, op), ())
 
-@builtin_proc("map", 2, None)
-def _builtin_map(env, proc, *ops) -> DataType:
-    ops = [list_to_python_list(ensure_list(op, nullable=True)) for op in ops]
-    num = len(ops[0])
-    for op in ops:
-        if len(op) != num:
-            raise InvalidValue("all lists must be of equal length")
-    return make_list(list(
-            map(
-                lambda args: scheme_apply(env, proc, list(args)),
-                zip(*ops)
+
+class _IterFrame(KontFrame):
+    def __init__(self, env: Environment, proc: DataType, done: tuple[DataType, ...], pending: tuple[tuple[DataType, ...], ...], *, returns):
+        self.env = env
+        self.proc = proc
+        self.done = done
+        self.pending = pending
+        self.returns = returns
+
+    def resume(self, value):
+        done = self.done + (value,)
+        if self.pending:
+            return Transition(
+                ApplyCtrl(self.env, self.proc, self.pending[0]), 
+                (_IterFrame(self.env, self.proc, done, self.pending[1:], returns=self.returns), )
             )
-        )
-    )
+        return Transition(ValueCtrl(make_list(self.done) if self.returns else Unspecified()), ())
 
-@builtin_proc("for-each", 2, None)
-def _builtin_foreach(env, proc, *ops) -> Unspecified:
+@builtin_proc("map", 2, None, returns_transition=True)
+def _builtin_map(env, proc, *ops) -> Transition:
     ops = [list_to_python_list(ensure_list(op, nullable=True)) for op in ops]
     num = len(ops[0])
     for op in ops:
         if len(op) != num:
             raise InvalidValue("all lists must be of equal length")
-    for args in zip(*ops):
-        scheme_apply(env, proc, list(args))
-    return Unspecified()
+    pending = tuple(zip(*ops))
+    if pending:
+        return Transition(ApplyCtrl(env, proc, pending[0]), (_IterFrame(env, proc, (), pending[1:], returns=True), ))
+    return Transition(ValueCtrl(Nil()), ())
 
-@builtin_proc("force", 1, 1)
-def _builtin_force(env, promise) -> DataType | TailCall:
+@builtin_proc("for-each", 2, None, returns_transition=True)
+def _builtin_foreach(env, proc, *ops) -> Transition:
+    ops = [list_to_python_list(ensure_list(op, nullable=True)) for op in ops]
+    num = len(ops[0])
+    for op in ops:
+        if len(op) != num:
+            raise InvalidValue("all lists must be of equal length")
+    pending = tuple(zip(*ops))
+    if pending:
+        return Transition(ApplyCtrl(env, proc, pending[0]), (_IterFrame(env, proc, (), pending[1:], returns=False), ))
+    return Transition(ValueCtrl(Unspecified()), ())
+
+
+@builtin_proc("force", 1, 1, returns_transition=True)
+def _builtin_force(env, promise) -> Transition:
     return Promise.ensure_promise(promise).force()
