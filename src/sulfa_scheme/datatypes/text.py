@@ -19,13 +19,13 @@ class Symbol(DataType):
         b = env.lookup(self.name)
         if b is None or b.kind != "value":
             raise UnknownIdentifier(self.name)
-        return Transition.value(cast(DataType, b.value))
+        return Transition.one_value(cast(DataType, b.value))
 
     def resolve_operator(self, env):
         b = env.lookup(self.name)
         if b is None:
             raise UnknownIdentifier(self.name)
-        return Transition.value(cast(DataType, b.value))
+        return Transition.one_value(cast(DataType, b.value))
 
     def __hash__(self):
         return hash(self.name)

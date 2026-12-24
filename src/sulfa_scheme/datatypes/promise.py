@@ -11,8 +11,11 @@ class _ForceFrame(KontFrame):
         self.promise = promise
 
     def resume(self, value):
-        self.promise.complete_force(value)
-        return Transition.value(value)
+        return self.accept((value, ))
+
+    def accept(self, values):
+        self.promise.complete_force(values)
+        return Transition.values(values)
 
 
 class _ForceEvalCtrl(Control):
@@ -30,7 +33,7 @@ class Promise(SelfEvaluating):
     def __init__(self, env: Environment, expr: DataType):
         self.env = env
         self.expr: DataType = expr
-        self.cached: DataType | None = None
+        self.cached: tuple[DataType, ...] | None = None
         self.forcing = False
 
     def render(self):
@@ -38,7 +41,7 @@ class Promise(SelfEvaluating):
 
     def force(self) -> Transition:
         if self.cached is not None:
-            return Transition.value(self.cached)
+            return Transition.values(self.cached)
         if self.forcing:
             raise InvalidValue("recursive force")
         before = NativeProcedure("promise-force-before", lambda _env: self._begin_force())
@@ -53,8 +56,8 @@ class Promise(SelfEvaluating):
         self.forcing = False
         return Unspecified()
 
-    def complete_force(self, value: DataType):
-        self.cached = value
+    def complete_force(self, values: tuple[DataType, ...]):
+        self.cached = values
         self.forcing = False
 
     @staticmethod

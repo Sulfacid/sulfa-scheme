@@ -5,6 +5,7 @@ from .core import (
 )
 from ..datatypes.applicable import Continuation
 from .. import trace, winds
+from ..exception import InvalidValue
 
 
 from typing import TYPE_CHECKING
@@ -27,6 +28,9 @@ class _WindContinueFrame(KontFrame):
         self.control = control
 
     def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
         return Transition(self.control, ())
 
 
@@ -36,6 +40,9 @@ class _WindEnterDoneFrame(KontFrame):
         self.control = control
 
     def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
         winds.push(self.wind)
         return Transition(self.control, ())
 
@@ -68,20 +75,23 @@ def cek_machine(control: Control) -> DataType:
                 try:
                     if isinstance(control, ValueCtrl):
                         if not kont:
-                            return control.value
+                            values = control.values
+                            if len(values) != 1:
+                                raise InvalidValue(f"expected 1 value, got {len(values)}")
+                            return values[0]
                         frame = kont[-1]
                         if isinstance(frame, _TraceMarker):
                             kont.pop()
                             trace.pop()
                             continue
-                        transition = frame.resume(control.value)
+                        transition = frame.accept(control.values)
                         kont.pop()
                     elif isinstance(control, JumpCtrl):
                         cont = control.continuation
                         exits, enters = _wind_travel(winds.snapshot(), cont.winds)
                         kont.clear()
                         trace.clear()
-                        transition = Transition(WindTravelCtrl(cont, control.value, exits, enters), ())
+                        transition = Transition(WindTravelCtrl(cont, control.values, exits, enters), ())
                     elif isinstance(control, WindTravelCtrl):
                         # Exiting a wind pops it before calling after;
                         # entering a wind calls before before pushing it.
@@ -89,14 +99,14 @@ def cek_machine(control: Control) -> DataType:
                             wind = control.exits[0]
                             popped = winds.pop()
                             assert popped is wind
-                            next_control = WindTravelCtrl(control.continuation, control.value, control.exits[1:], control.enters)
+                            next_control = WindTravelCtrl(control.continuation, control.values, control.exits[1:], control.enters)
                             transition = Transition(
                                 ApplyCtrl(wind.env, wind.after, ()),
                                 (_WindContinueFrame(next_control), ),
                             )
                         elif control.enters:
                             wind = control.enters[0]
-                            next_control = WindTravelCtrl(control.continuation, control.value,(), control.enters[1:])
+                            next_control = WindTravelCtrl(control.continuation, control.values,(), control.enters[1:])
                             transition = Transition(
                                 ApplyCtrl(wind.env, wind.before, ()),
                                 (_WindEnterDoneFrame(wind, next_control), ),
@@ -105,7 +115,7 @@ def cek_machine(control: Control) -> DataType:
                             cont = control.continuation
                             kont[:] = list(cont.frames)
                             trace.restore(cont.trace)
-                            transition = Transition.value(control.value)
+                            transition = Transition.values(control.values)
                     elif isinstance(control, WindUnwindCtrl):
                         if control.exits:
                             wind = control.exits[0]

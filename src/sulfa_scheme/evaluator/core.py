@@ -1,6 +1,7 @@
 from __future__ import annotations
 from ..environment import Environment
 from .. import winds
+from ..exception import InvalidValue
 
 
 from typing import TYPE_CHECKING, Sequence
@@ -15,6 +16,11 @@ if TYPE_CHECKING:
 class KontFrame:
     def resume(self, value: DataType) -> Transition:
         raise NotImplementedError
+
+    def accept(self, values: tuple[DataType, ...]) -> Transition:
+        if len(values) != 1:
+            raise InvalidValue(f"expected 1 value, got {len(values)}")
+        return self.resume(values[0])
 
     def on_error(self):
         pass
@@ -57,8 +63,11 @@ class SeqFrame(KontFrame):
         self.seq = seq
 
     def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
         if not self.seq:
-            return Transition.value(value)
+            return Transition.values(values)
         nxt, rst = self.seq[0], self.seq[1:]
         return Transition(
             EvalCtrl(self.env, nxt), 
@@ -72,6 +81,9 @@ class WindBeforeFrame(KontFrame):
         self.body = body
 
     def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
         winds.push(self.wind)
         return Transition(self.body, (WindBodyFrame(self.wind), ))
 
@@ -81,20 +93,26 @@ class WindBodyFrame(KontFrame):
         self.wind = wind
 
     def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
         popped = winds.pop()
         assert popped is self.wind
         return Transition(
             ApplyCtrl(self.wind.env, self.wind.after, ()),
-            (WindAfterFrame(value), ),
+            (WindAfterFrame(values), ),
         )
 
 
 class WindAfterFrame(KontFrame):
-    def __init__(self, result: DataType):
+    def __init__(self, result: tuple[DataType, ...]):
         self.result = result
 
     def resume(self, value):
-        return Transition.value(self.result)
+        return self.accept((value,))
+
+    def accept(self, values):
+        return Transition.values(self.result)
 
 
 class Control:
@@ -103,8 +121,12 @@ class Control:
 
 
 class ValueCtrl(Control):
-    def __init__(self, value: DataType):
-        self.value = value
+    def __init__(self, values: tuple[DataType, ...]):
+        self.values = values
+
+    @classmethod
+    def one(cls, value: DataType):
+        return cls((value,))
 
 
 class EvalCtrl(Control):
@@ -147,21 +169,21 @@ class ApplyCtrl(Control):
 
 
 class JumpCtrl(Control):
-    def __init__(self, continuation: Continuation, value: DataType):
+    def __init__(self, continuation: Continuation, values: tuple[DataType, ...]):
         self.continuation = continuation
-        self.value = value
+        self.values = values
 
 
 class WindTravelCtrl(Control):
     def __init__(
         self,
         continuation: Continuation,
-        value: DataType,
+        values: tuple[DataType, ...],
         exits: tuple[winds.Wind, ...],
         enters: tuple[winds.Wind, ...],
     ):
         self.continuation = continuation
-        self.value = value
+        self.values = values
         self.exits = exits
         self.enters = enters
 
@@ -184,8 +206,12 @@ class Transition:
     kontframes: tuple[KontFrame, ...]
 
     @classmethod
-    def value(cls, val: DataType):
-        return Transition(ValueCtrl(val), ())
+    def one_value(cls, val: DataType):
+        return Transition(ValueCtrl.one(val), ())
+
+    @classmethod
+    def values(cls, vals: tuple[DataType, ...]):
+        return Transition(ValueCtrl(vals), ())
 
     @classmethod
     def eval(cls, env: Environment, expr: DataType):
@@ -194,7 +220,7 @@ class Transition:
 
 def make_seq_transition(env: Environment, seq: Sequence[DataType], empty_val: DataType) -> Transition:
     if not seq:
-        return Transition.value(empty_val)
+        return Transition.one_value(empty_val)
     rest = tuple(seq[1:])
     return Transition(EvalCtrl(env, seq[0]), (SeqFrame(env, rest), ) if rest else ())
 

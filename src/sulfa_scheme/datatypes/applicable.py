@@ -87,7 +87,7 @@ class NativeProcedure(Procedure):
             raise ArityError((self.min_args, self.max_args), len(arguments), self.name)
         if self.fn_returns_transition:
             return self.fn(env, *arguments)
-        return Transition.value(self.fn(env, *arguments))
+        return Transition.one_value(self.fn(env, *arguments))
 
     def render(self) -> str:
         return f"#<procedure {self.name}>"
@@ -125,9 +125,7 @@ class Continuation(Procedure):
         self.winds = winds
 
     def apply(self, env, arguments):
-        if len(arguments) != 1:
-            raise ArityError((1, 1), len(arguments), self.render())
-        return Transition(JumpCtrl(self, arguments[0]), ())
+        return Transition(JumpCtrl(self, tuple(arguments)), ())
 
     def render(self):
         return "#<continuation>"

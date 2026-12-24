@@ -11,7 +11,7 @@ from typing import Sequence, cast
 @special_form("quote")
 def _sf_quote(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(1, 1, ops, "quote")
-    return Transition.value(ops[0])
+    return Transition.one_value(ops[0])
 
 
 class _QuasiCtrl(Control):
@@ -27,7 +27,7 @@ class _QuasiCtrl(Control):
             frm = _QuasiVectorFrame(self.env, (), tuple(cast(list[DataType], lst)), self.depth)
             return frm.next(())
         if not isinstance(self.expr, Pair):
-            return Transition.value(self.expr)
+            return Transition.one_value(self.expr)
 
         if is_aux_keyword(self.env, self.expr.fst, "quasiquote"):
             lst = list_to_python_list(ensure_list(self.expr, nullable=True))
@@ -74,7 +74,7 @@ class _QuasiNestFrame(KontFrame):
         self.fst = fst
 
     def resume(self, value):
-        return Transition.value(make_list([self.fst, value], immutable=True))
+        return Transition.one_value(make_list([self.fst, value], immutable=True))
 
 
 class _QuasiSplicingFrame(KontFrame):
@@ -99,7 +99,7 @@ class _QuasiSplicingFrame(KontFrame):
         res = value
         for item in reversed(self.spliced):
             res = Pair(item, res)
-        return Transition.value(res)
+        return Transition.one_value(res)
 
 
 class _QuasiPairFrame(KontFrame):
@@ -116,7 +116,7 @@ class _QuasiPairFrame(KontFrame):
                 _QuasiCtrl(self.env, self.snd_pending, self.depth),
                 (_QuasiPairFrame(self.env, value, None, self.depth), )
             )
-        return Transition.value(Pair(self.fst, value, immutable=True))
+        return Transition.one_value(Pair(self.fst, value, immutable=True))
 
 
 class _QuasiVectorFrame(KontFrame):
@@ -144,7 +144,7 @@ class _QuasiVectorFrame(KontFrame):
                 _QuasiCtrl(self.env, self.pending[0], self.depth),
                 (_QuasiVectorFrame(self.env, done, self.pending[1:], self.depth), )
             )
-        return Transition.value(Vector.literal(list(done)))
+        return Transition.one_value(Vector.literal(list(done)))
 
 
 class _QuasiVectorSpliceFrame(KontFrame):

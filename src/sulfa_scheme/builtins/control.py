@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator.core import Transition, ApplyCtrl, KontFrame, CallCCCtrl, start_dynamic_wind
+from ..evaluator.core import Transition, ApplyCtrl, KontFrame, CallCCCtrl, ValueCtrl, start_dynamic_wind
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
@@ -33,22 +33,38 @@ def _builtin_eval(env, op) -> Transition:
     return Transition.eval(env, op)
 
 
-class _IterFrame(KontFrame):
-    def __init__(self, env: Environment, proc: DataType, done: tuple[DataType, ...], pending: tuple[tuple[DataType, ...], ...], *, returns):
+class _MapFrame(KontFrame):
+    def __init__(self, env: Environment, proc: DataType, done: tuple[DataType, ...], pending: tuple[tuple[DataType, ...], ...]):
         self.env = env
         self.proc = proc
         self.done = done
         self.pending = pending
-        self.returns = returns
 
     def resume(self, value):
         done = self.done + (value,)
         if self.pending:
             return Transition(
                 ApplyCtrl(self.env, self.proc, self.pending[0]), 
-                (_IterFrame(self.env, self.proc, done, self.pending[1:], returns=self.returns), )
+                (_MapFrame(self.env, self.proc, done, self.pending[1:]), )
             )
-        return Transition.value(make_list(done) if self.returns else Unspecified())
+        return Transition.one_value(make_list(done))
+
+class _ForeachFrame(KontFrame):
+    def __init__(self, env: Environment, proc: DataType, pending: tuple[tuple[DataType, ...], ...]):
+        self.env = env
+        self.proc = proc
+        self.pending = pending
+
+    def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
+        if self.pending:
+            return Transition(
+                ApplyCtrl(self.env, self.proc, self.pending[0]), 
+                (_ForeachFrame(self.env, self.proc, self.pending[1:]), )
+            )
+        return Transition.one_value(Unspecified())
 
 @builtin_proc("map", 2, None, returns_transition=True)
 def _builtin_map(env, proc, *ops) -> Transition:
@@ -59,8 +75,8 @@ def _builtin_map(env, proc, *ops) -> Transition:
             raise InvalidValue("all lists must be of equal length")
     pending = tuple(zip(*ops))
     if pending:
-        return Transition(ApplyCtrl(env, proc, pending[0]), (_IterFrame(env, proc, (), pending[1:], returns=True), ))
-    return Transition.value(Nil())
+        return Transition(ApplyCtrl(env, proc, pending[0]), (_MapFrame(env, proc, (), pending[1:]), ))
+    return Transition.one_value(Nil())
 
 @builtin_proc("for-each", 2, None, returns_transition=True)
 def _builtin_foreach(env, proc, *ops) -> Transition:
@@ -71,8 +87,8 @@ def _builtin_foreach(env, proc, *ops) -> Transition:
             raise InvalidValue("all lists must be of equal length")
     pending = tuple(zip(*ops))
     if pending:
-        return Transition(ApplyCtrl(env, proc, pending[0]), (_IterFrame(env, proc, (), pending[1:], returns=False), ))
-    return Transition.value(Unspecified())
+        return Transition(ApplyCtrl(env, proc, pending[0]), (_ForeachFrame(env, proc, pending[1:]), ))
+    return Transition.one_value(Unspecified())
 
 
 @builtin_proc("force", 1, 1, returns_transition=True)
@@ -88,3 +104,25 @@ def _builtin_callcc(env, proc) -> Transition:
 @builtin_proc("dynamic-wind", 3, 3, returns_transition=True)
 def _builtin_dynamic_wind(env, before, thunk, after) -> Transition:
     return start_dynamic_wind(env, before, ApplyCtrl(env, thunk, ()), after)
+
+
+class _CallWithValuesFrame(KontFrame):
+    def __init__(self, env, consumer):
+        self.env = env
+        self.consumer = consumer
+
+    def accept(self, values):
+        return Transition(ApplyCtrl(self.env, self.consumer, values), ())
+
+
+@builtin_proc("values", 0, None, returns_transition=True)
+def _builtin_values(env, *vals) -> Transition:
+    return Transition.values(tuple(vals))
+
+
+@builtin_proc("call-with-values", 2, 2, returns_transition=True)
+def _builtin_call_with_values(env, producer, consumer):
+    return Transition(
+        ApplyCtrl(env, producer, ()),
+        (_CallWithValuesFrame(env, consumer),),
+    )

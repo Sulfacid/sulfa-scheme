@@ -10,8 +10,6 @@ if TYPE_CHECKING:
 
 
 class Wind:
-    __slots__ = ("env", "before", "after")
-
     def __init__(self, env: Environment, before: DataType, after: DataType):
         self.env = env
         self.before = before

@@ -10,4 +10,4 @@ from typing import Sequence
 
 @special_form("delay")
 def _sf_delay(env: Environment, ops: Sequence[DataType]) -> Transition:
-    return Transition.value(Promise(env, ensure_arity(1, 1, ops, "delay")[0]))
+    return Transition.one_value(Promise(env, ensure_arity(1, 1, ops, "delay")[0]))

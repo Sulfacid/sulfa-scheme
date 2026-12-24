@@ -43,7 +43,7 @@ class DataType:
 
 class SelfEvaluating(DataType):
     def evaluate(self, env):
-        return Transition.value(self)
+        return Transition.one_value(self)
 
 
 class Unspecified(SelfEvaluating):

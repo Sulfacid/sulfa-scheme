@@ -38,13 +38,13 @@ class _CondFrame(KontFrame):
 
     def next(self):
         if not self.pending:
-            return Transition.value(Unspecified())
+            return Transition.one_value(Unspecified())
         nxt_clause = self.pending[0]
         if nxt_clause["else"]:
             if not nxt_clause["exprs"]:
                 raise InvalidForm("else clause must include at least one expression")
             return Transition(
-                ValueCtrl(Boolean(True)),
+                ValueCtrl.one(Boolean(True)),
                 (_CondFrame(self.env, nxt_clause, self.pending[1:]), )
             )
         return Transition(
@@ -95,7 +95,7 @@ class _CaseFrame(KontFrame):
             return make_seq_transition(self.env, exprs, Unspecified())
         elif self.else_case is not None:
             return make_seq_transition(self.env, self.else_case, Unspecified())
-        return Transition.value(Unspecified())
+        return Transition.one_value(Unspecified())
 
 
 @special_form("case")
@@ -132,7 +132,7 @@ class _AndFrame(KontFrame):
 
     def next(self):
         if not self.pending:
-            return Transition.value(Boolean(True))
+            return Transition.one_value(Boolean(True))
         return Transition(
             EvalCtrl(self.env, self.pending[0]), 
             (_AndFrame(self.env, self.pending[1:]), ) if self.pending[1:] else ()
@@ -140,7 +140,7 @@ class _AndFrame(KontFrame):
 
     def resume(self, value):
         if not Boolean.predicate(value):
-            return Transition.value(value)
+            return Transition.one_value(value)
         return self.next()
 
 @special_form("and")
@@ -156,7 +156,7 @@ class _OrFrame(KontFrame):
 
     def next(self):
         if not self.pending:
-            return Transition.value(Boolean(False))
+            return Transition.one_value(Boolean(False))
         return Transition(
             EvalCtrl(self.env, self.pending[0]), 
             (_OrFrame(self.env, self.pending[1:]), ) if self.pending[1:] else ()
@@ -164,7 +164,7 @@ class _OrFrame(KontFrame):
 
     def resume(self, value):
         if Boolean.predicate(value):
-            return Transition.value(value)
+            return Transition.one_value(value)
         return self.next()
 
 @special_form("or")

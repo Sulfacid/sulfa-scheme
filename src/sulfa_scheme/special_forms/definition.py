@@ -18,7 +18,7 @@ class _DefineSetFrame(KontFrame):
 
     def resume(self, value) -> Transition:
         self.env.bind_value(self.name, value)
-        return Transition.value(Unspecified())
+        return Transition.one_value(Unspecified())
 
 
 def _make_lambda_ctrl(env, params, body) -> ValueCtrl:
@@ -26,7 +26,7 @@ def _make_lambda_ctrl(env, params, body) -> ValueCtrl:
     if not isinstance(params, (Pair, Nil, Symbol)):
         raise InvalidForm("invalid signature")
 
-    return ValueCtrl(LambdaProcedure(params, cast(Pair, make_list(body)), env))
+    return ValueCtrl.one(LambdaProcedure(params, cast(Pair, make_list(body)), env))
 
 
 @special_form("define")
@@ -60,7 +60,7 @@ def _sf_define_macro(env: Environment, ops: Sequence[DataType]) -> Transition:
     name = Symbol.ensure_symbol(sign.fst).name
     macro = Macro(sign.snd, cast(Pair, make_list(ops[1:])), env)
     return Transition(
-        ValueCtrl(macro),
+        ValueCtrl.one(macro),
         (_DefineSetFrame(env, name), )
     )
 
@@ -85,6 +85,3 @@ def _sf_set(env: Environment, ops: Sequence[DataType]) -> Transition:
         EvalCtrl(env, ops[1]),
         (_DefineSetFrame(bind_env, var.name), )
     )
-
-
-
