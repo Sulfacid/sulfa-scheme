@@ -48,7 +48,7 @@ class _IterFrame(KontFrame):
                 ApplyCtrl(self.env, self.proc, self.pending[0]), 
                 (_IterFrame(self.env, self.proc, done, self.pending[1:], returns=self.returns), )
             )
-        return Transition.value(make_list(self.done) if self.returns else Unspecified())
+        return Transition.value(make_list(done) if self.returns else Unspecified())
 
 @builtin_proc("map", 2, None, returns_transition=True)
 def _builtin_map(env, proc, *ops) -> Transition:
