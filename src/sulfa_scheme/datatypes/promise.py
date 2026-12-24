@@ -9,8 +9,11 @@ class _ForceFrame(KontFrame):
         self.promise = promise
 
     def resume(self, value):
-        self.promise._complete_force(value)
+        self.promise.complete_force(value)
         return Transition.value(value)
+
+    def on_error(self):
+        self.promise.abort_force()
 
 
 class Promise(SelfEvaluating):
@@ -31,8 +34,12 @@ class Promise(SelfEvaluating):
         self.forcing = True
         return Transition(EvalCtrl(self.env, self.expr), (_ForceFrame(self), ))
 
-    def _complete_force(self, value: DataType):
+    def complete_force(self, value: DataType):
         self.cached = value
+        self.forcing = False
+
+    def abort_force(self):
+        self.cached = None
         self.forcing = False
 
     @staticmethod

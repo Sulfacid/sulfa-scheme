@@ -132,11 +132,31 @@ class _QuasiVectorFrame(KontFrame):
 
     def next(self, done) -> Transition:
         if self.pending:
+            head, rest = self.pending[0], self.pending[1:]
+            if self.depth == 1 and isinstance(head, Pair) and is_aux_keyword(self.env, head.fst, "unquote-splicing"):
+                lst = list_to_python_list(ensure_list(head, nullable=True))
+                ensure_arity(1, 1, lst[1:], "unquote-splicing")
+                return Transition(
+                    EvalCtrl(self.env, lst[1]),
+                    (_QuasiVectorSpliceFrame(self.env, done, rest, self.depth), ),
+                )
             return Transition(
                 _QuasiCtrl(self.env, self.pending[0], self.depth),
                 (_QuasiVectorFrame(self.env, done, self.pending[1:], self.depth), )
             )
-        return Transition.value(Vector.literal(list(self.done)))
+        return Transition.value(Vector.literal(list(done)))
+
+
+class _QuasiVectorSpliceFrame(KontFrame):
+    def __init__(self, env: Environment, done: tuple[DataType, ...], pending: tuple[DataType, ...], depth: int):
+        self.env = env
+        self.done = done
+        self.pending = pending
+        self.depth = depth
+
+    def resume(self, value):
+        items = tuple(list_to_python_list(ensure_list(value, nullable=True)))
+        return _QuasiVectorFrame(self.env, self.done, self.pending, self.depth).next(self.done + items)
 
 
 @special_form("quasiquote")

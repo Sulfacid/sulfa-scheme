@@ -139,7 +139,9 @@ def cek_machine(control: Control) -> DataType:
                 if isinstance(control, ValueCtrl):
                     if not kont:
                         break
-                    transition = kont.pop().resume(control.value)
+                    frame = kont[-1]
+                    transition = frame.resume(control.value)
+                    kont.pop()
                 else:
                     transition = control.execute()
                 kont.extend(transition.kontframes)
