@@ -1,16 +1,9 @@
 from . import DataType, SelfEvaluating
-from .. import trace
 from ..exception import TypeMismatch, VectorNotEvaluable, Immutable, AccessToUninitialized, InvalidValue
 from ..evaluator.core import Transition, ResolveOpCtrl, OperatorFrame, KontFrame
 
 
 from typing import cast, Sequence
-
-
-class TracePopFrame(KontFrame):
-    def resume(self, value):
-        trace.pop()
-        return Transition.value(value)
 
 
 class Pair(DataType):
@@ -43,12 +36,11 @@ class Pair(DataType):
         return res
 
     def evaluate(self, env):
-        trace.push(self)
         ensure_list(self, nullable=True)
         assert isinstance(self.snd, (Nil, Pair))
         return Transition(
-            ResolveOpCtrl(env, self.fst), 
-            (TracePopFrame(), OperatorFrame(env, tuple(list_to_python_list(self.snd))))
+            ResolveOpCtrl(env, self.fst, source=self), 
+            (OperatorFrame(env, tuple(list_to_python_list(self.snd))), )
         )
 
     @staticmethod

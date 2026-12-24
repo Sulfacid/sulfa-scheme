@@ -85,9 +85,10 @@ class EvalCtrl(Control):
 
 
 class ResolveOpCtrl(Control):
-    def __init__(self, env: Environment, expr: DataType):
+    def __init__(self, env: Environment, expr: DataType, *, source: DataType):
         self.env = env
         self.expr = expr
+        self.source = source
 
     def execute(self):
         return self.expr.resolve_operator(self.env)
@@ -140,6 +141,7 @@ class Transition:
 
 
 def make_seq_transition(env: Environment, seq: Sequence[DataType], empty_val: DataType) -> Transition:
-    if seq:
-        return Transition(EvalCtrl(env, seq[0]), (SeqFrame(env, tuple(seq[1:])), ))
-    return Transition.value(empty_val)
+    if not seq:
+        return Transition.value(empty_val)
+    rest = tuple(seq[1:])
+    return Transition(EvalCtrl(env, seq[0]), (SeqFrame(env, rest), ) if rest else ())

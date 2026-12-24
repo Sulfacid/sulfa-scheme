@@ -34,5 +34,8 @@ def snapshot() -> tuple:
     except LookupError:
         return ()
 
+def restore(snapshot: tuple) -> None:
+    _current()[:] = snapshot
+
 def clear() -> None:
     _current().clear()

@@ -99,8 +99,9 @@ class Macro(Applicable):
 
 
 class Continuation(Procedure):
-    def __init__(self, frames: tuple[KontFrame, ...]):
+    def __init__(self, frames: tuple[KontFrame, ...], trace: tuple):
         self.frames = frames
+        self.trace = trace
 
     def apply(self, env, arguments):
         if len(arguments) != 1:
