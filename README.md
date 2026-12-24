@@ -13,7 +13,6 @@ A Scheme interpreter based on [R5RS](https://conservatory.scheme.org/schemers/Do
 ### Not Implemented Yet
 
 - `define-syntax`, `syntax-rules`, `let-syntax`, `letrec-syntax`
-- `values`, `call-with-values`
 
 ### Planned extensions
 
@@ -22,7 +21,7 @@ A Scheme interpreter based on [R5RS](https://conservatory.scheme.org/schemers/Do
 
 ## Installation
 
-Requires Python >= 3.10
+Requires Python >= 3.12
 
 ```shell
 pip install -e .

@@ -1,3 +1,4 @@
+from __future__ import annotations
 from . import DataType, SelfEvaluating
 from ..streams import InputStream, OutputStream, FileInputStream, FileOutputStream
 from ..exception import TypeMismatch

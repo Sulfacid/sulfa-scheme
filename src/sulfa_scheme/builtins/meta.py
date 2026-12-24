@@ -9,7 +9,7 @@ from ..datatypes.text import String
 
 NAME = "Sulfa Scheme (Acidified)"
 DESCRIPTION = "An R5RS-based Scheme interpreter."
-NOT_IMPLEMENTED = "syntax-rules, values"
+NOT_IMPLEMENTED = "syntax-rules"
 
 
 def about_text() -> str:

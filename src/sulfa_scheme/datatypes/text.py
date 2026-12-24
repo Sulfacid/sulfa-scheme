@@ -1,3 +1,4 @@
+from __future__ import annotations
 from . import DataType, SelfEvaluating
 from ..exception import TypeMismatch, AccessToUninitialized, Immutable, UnknownIdentifier, InvalidValue
 from ..evaluator.core import Transition
@@ -140,7 +141,8 @@ class String(SelfEvaluating):
         if any(e is None for e in self.stored):
             return "#<include-uninitialized>"
         content = self.content()
-        return f"\"{content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+        escaped = content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+        return f'"{escaped}"'
 
     def display(self) -> str:
         return self.content()

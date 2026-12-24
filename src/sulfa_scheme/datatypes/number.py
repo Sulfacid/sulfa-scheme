@@ -1,3 +1,4 @@
+from __future__ import annotations
 from . import DataType, SelfEvaluating
 from ..exception import TypeMismatch, NumberError, InvalidValue
 

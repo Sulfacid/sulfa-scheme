@@ -1,3 +1,4 @@
+from __future__ import annotations
 from ..environment import Environment
 from ..exception import NotCallable
 from ..evaluator.core import Transition
