@@ -2,10 +2,10 @@ from . import special_form, ensure_arity, is_aux_keyword
 from ..environment import Environment
 from ..datatypes import DataType
 from ..datatypes.container import Pair, Vector, ensure_list, list_to_python_list, make_list
-from ..evaluator import Transition
+from ..evaluator import Transition, KontFrame, Control, EvalCtrl
 
 
-from typing import Sequence
+from typing import Sequence, cast
 
 
 @special_form("quote")
@@ -14,54 +14,132 @@ def _sf_quote(env: Environment, ops: Sequence[DataType]) -> Transition:
     return Transition.value(ops[0])
 
 
-def _handle_quasi(env: Environment, quoted: DataType, quasi_depth: int) -> Transition:
-    if isinstance(quoted, Vector):
-        lst = quoted.to_python_list()
-        assert all(e is not None for e in lst)
-        return Vector.literal(
-            [_handle_quasi(env, e, quasi_depth) for e in cast(list[DataType], lst)]
-        )
-    
-    if not isinstance(quoted, Pair):
-        return Transition.value(quoted)
-    
-    if is_aux_keyword(env, quoted.fst, "quasiquote"):
-        lst = list_to_python_list(ensure_list(quoted, nullable=True))
-        ensure_arity(1, 1, lst[1:], "quasiquote")
-        return make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth+1)], immutable=True)
-    is_unquote = is_aux_keyword(env, quoted.fst, "unquote")
-    is_unquote_splicing = is_aux_keyword(env, quoted.fst, "unquote-splicing")
-    if is_unquote or is_unquote_splicing:
-        lst = list_to_python_list(ensure_list(quoted, nullable=True))
-        ensure_arity(1, 1, lst[1:], "unquote" if is_unquote else "unquote-splicing")
-        if quasi_depth == 1:
-            return scheme_evaluate(env, lst[1])
-        return make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth-1)], immutable=True)
-    if isinstance(quoted.fst, Pair) and is_aux_keyword(env, quoted.fst.fst, "unquote-splicing"):
-        lst = list_to_python_list(ensure_list(quoted.fst, nullable=True))
-        ensure_arity(1, 1, lst[1:], "unquote-splicing")
-        if quasi_depth == 1:
-            spliced = list_to_python_list(
-                ensure_list(scheme_evaluate(env, lst[1]), nullable=True)
+class _QuasiCtrl(Control):
+    def __init__(self, env: Environment, expr: DataType, depth: int):
+        self.env = env
+        self.expr = expr
+        self.depth = depth
+
+    def execute(self):
+        if isinstance(self.expr, Vector):
+            lst = self.expr.to_python_list()
+            assert all(e is not None for e in lst)
+            frm = _QuasiVectorFrame(self.env, (), tuple(cast(list[DataType], lst)), self.depth)
+            return frm.next(())
+        if not isinstance(self.expr, Pair):
+            return Transition.value(self.expr)
+
+        if is_aux_keyword(self.env, self.expr.fst, "quasiquote"):
+            lst = list_to_python_list(ensure_list(self.expr, nullable=True))
+            ensure_arity(1, 1, lst[1:], "quasiquote")
+            return Transition(
+                _QuasiCtrl(self.env, lst[1], self.depth + 1),
+                (_QuasiNestFrame(lst[0]), )
             )
-            tail =_handle_quasi(env, quoted.snd, quasi_depth)
-            for item in reversed(spliced):
-                tail = Pair(item, tail)
-            return tail
-        return Pair(
-            make_list([lst[0], _handle_quasi(env, lst[1], quasi_depth - 1)], immutable=True),
-            _handle_quasi(env, quoted.snd, quasi_depth),
-            immutable=True,
+
+        is_unquote = is_aux_keyword(self.env, self.expr.fst, "unquote")
+        is_unquote_splicing = is_aux_keyword(self.env, self.expr.fst, "unquote-splicing")
+
+        if is_unquote or is_unquote_splicing:
+            lst = list_to_python_list(ensure_list(self.expr, nullable=True))
+            ensure_arity(1, 1, lst[1:], "unquote" if is_unquote else "unquote-splicing")
+            if self.depth == 1:
+                return Transition.eval(self.env, lst[1])            
+            return Transition(
+                _QuasiCtrl(self.env, lst[1], self.depth - 1),
+                (_QuasiNestFrame(lst[0]), )
+            )
+
+        if isinstance(self.expr.fst, Pair) and is_aux_keyword(self.env, self.expr.fst.fst, "unquote-splicing"):
+            lst = list_to_python_list(ensure_list(self.expr.fst, nullable=True))
+            ensure_arity(1, 1, lst[1:], "unquote-splicing")
+            if self.depth == 1:
+                return Transition(
+                    EvalCtrl(self.env, lst[1]),
+                    (_QuasiSplicingFrame(self.env, None, self.expr.snd, self.depth), )
+                )
+            return Transition(
+                _QuasiCtrl(self.env, lst[1], self.depth - 1),
+                (_QuasiPairFrame(self.env, None, self.expr.snd, self.depth), _QuasiNestFrame(lst[0]))
+            )
+    
+        return Transition(
+            _QuasiCtrl(self.env, self.expr.fst, self.depth),
+            (_QuasiPairFrame(self.env, None, self.expr.snd, self.depth), )
         )
 
-    return Pair(
-        _handle_quasi(env, quoted.fst, quasi_depth),
-        _handle_quasi(env, quoted.snd, quasi_depth),
-        immutable=True
-    )
+
+class _QuasiNestFrame(KontFrame):
+    def __init__(self, fst: DataType):
+        self.fst = fst
+
+    def resume(self, value):
+        return Transition.value(make_list([self.fst, value], immutable=True))
+
+
+class _QuasiSplicingFrame(KontFrame):
+    def __init__(self, env: Environment, spliced: list[DataType] | None, tail: DataType | None, depth: int):
+        self.env = env
+        self.spliced = spliced
+        self.tail = tail
+        self.depth = depth
+
+    def resume(self, value):
+        if self.spliced is None:
+            assert self.tail is not None
+            return Transition(
+                _QuasiCtrl(self.env, self.tail, self.depth),
+                (_QuasiSplicingFrame(
+                    self.env, 
+                    list_to_python_list(ensure_list(value, nullable=True)),
+                    None,
+                    self.depth
+                ), )
+            )
+        res = value
+        for item in reversed(self.spliced):
+            res = Pair(item, res)
+        return Transition.value(res)
+
+
+class _QuasiPairFrame(KontFrame):
+    def __init__(self, env, fst: DataType | None, snd_pending: DataType | None, depth):
+        self.env = env
+        self.fst = fst
+        self.snd_pending = snd_pending
+        self.depth = depth
+
+    def resume(self, value):
+        if self.fst is None:
+            assert self.snd_pending is not None
+            return Transition(
+                _QuasiCtrl(self.env, self.snd_pending, self.depth),
+                (_QuasiPairFrame(self.env, value, None, self.depth), )
+            )
+        return Transition.value(Pair(self.fst, value, immutable=True))
+
+
+class _QuasiVectorFrame(KontFrame):
+    def __init__(self, env: Environment, done: tuple[DataType, ...], pending: tuple[DataType, ...], depth: int):
+        self.env = env
+        self.done = done
+        self.pending = pending
+        self.depth = depth
+
+    def resume(self, value):
+        done = self.done + (value, )
+        return self.next(done)
+
+    def next(self, done) -> Transition:
+        if self.pending:
+            return Transition(
+                _QuasiCtrl(self.env, self.pending[0], self.depth),
+                (_QuasiVectorFrame(self.env, done, self.pending[1:], self.depth), )
+            )
+        return Transition.value(Vector.literal(list(self.done)))
 
 
 @special_form("quasiquote")
 def _sf_quasiquote(env: Environment, ops: list[DataType]) -> Transition:
     quoted = ensure_arity(1, 1, ops, "quasiquote")[0]
-    return _handle_quasi(env, quoted, 1)
+    return Transition(_QuasiCtrl(env, quoted, 1), ())
