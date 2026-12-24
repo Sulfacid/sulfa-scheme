@@ -1,6 +1,5 @@
 from __future__ import annotations
-from .environment import Environment
-from .exception import NATIVE_ERRORS, translate_native
+from ..environment import Environment
 
 
 from typing import TYPE_CHECKING, Sequence
@@ -8,7 +7,8 @@ from dataclasses import dataclass
 
 
 if TYPE_CHECKING:
-    from .datatypes import DataType
+    from ..datatypes import DataType
+    from ..datatypes.applicable import Continuation
 
 
 class KontFrame:
@@ -113,6 +113,18 @@ class ApplyCtrl(Control):
         return self.operator.apply(self.env, self.arguments)
 
 
+class JumpCtrl(Control):
+    def __init__(self, continuation: Continuation, value: DataType):
+        self.continuation = continuation
+        self.value = value
+
+
+class CallCCCtrl(Control):
+    def __init__(self, env: Environment, proc: DataType):
+        self.env = env
+        self.proc = proc
+
+
 @dataclass
 class Transition:
     control: Control
@@ -126,49 +138,8 @@ class Transition:
     def eval(cls, env: Environment, expr: DataType):
         return Transition(EvalCtrl(env, expr), ())
 
+
 def make_seq_transition(env: Environment, seq: Sequence[DataType], empty_val: DataType) -> Transition:
     if seq:
         return Transition(EvalCtrl(env, seq[0]), (SeqFrame(env, tuple(seq[1:])), ))
     return Transition.value(empty_val)
-
-def cek_machine(control: Control) -> DataType:
-    kont: list[KontFrame] = []
-    try:
-        try:
-            while True:
-                if isinstance(control, ValueCtrl):
-                    if not kont:
-                        break
-                    frame = kont[-1]
-                    transition = frame.resume(control.value)
-                    kont.pop()
-                else:
-                    transition = control.execute()
-                kont.extend(transition.kontframes)
-                control = transition.control
-            return control.value
-        except BaseException:
-            for kf in reversed(kont):
-                kf.on_error()
-            raise
-    except NATIVE_ERRORS as exc:
-        raise translate_native(exc) from exc
-
-
-def scheme_evaluate(env: Environment, expr: DataType) -> DataType:
-    return cek_machine(EvalCtrl(env, expr))
-
-
-def scheme_render(val: DataType) -> str:
-    try:
-        return val.render()
-    except NATIVE_ERRORS as exc:
-        raise translate_native(exc) from exc
-
-
-def scheme_display(val: DataType) -> str:
-    try:
-        return val.display()
-    except NATIVE_ERRORS as exc:
-        raise translate_native(exc) from exc
-

@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator import scheme_render, scheme_display, KontFrame, make_seq_transition, Transition, ApplyCtrl
+from ..evaluator.core import KontFrame, make_seq_transition, Transition, ApplyCtrl
 from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject
 from ..datatypes.text import Character, String
@@ -65,7 +65,7 @@ def _builtin_is_char_ready(env, port=None) -> Boolean:
 def _builtin_write(env, obj, port=None) -> Unspecified:
     if port is None:
         port = current_output()
-    OutputPort.ensure_output(port).stream.write_str(scheme_render(obj))
+    OutputPort.ensure_output(port).stream.write_str(obj.render())
     return Unspecified()
 
 @builtin_proc("write-char", 1, 2)
@@ -79,7 +79,7 @@ def _builtin_write_char(env, char, port=None) -> Unspecified:
 def _builtin_display(env, obj, port=None) -> Unspecified:
     if port is None:
         port = current_output()
-    OutputPort.ensure_output(port).stream.write_str(scheme_display(obj))
+    OutputPort.ensure_output(port).stream.write_str(obj.display())
     return Unspecified()
 
 @builtin_proc("newline", 0, 1)

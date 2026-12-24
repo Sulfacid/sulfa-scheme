@@ -1,5 +1,5 @@
 from . import special_form, ensure_arity
-from ..evaluator import KontFrame, Transition, ValueCtrl, EvalCtrl
+from ..evaluator.core import KontFrame, Transition, ValueCtrl, EvalCtrl
 from ..datatypes import DataType, Unspecified
 from ..datatypes.container import Pair, Nil, make_list
 from ..datatypes.text import Symbol

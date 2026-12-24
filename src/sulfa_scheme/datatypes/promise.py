@@ -1,5 +1,5 @@
 from . import DataType, SelfEvaluating
-from ..evaluator import KontFrame, Transition, EvalCtrl
+from ..evaluator.core import KontFrame, Transition, EvalCtrl
 from ..exception import TypeMismatch, InvalidValue
 from ..environment import Environment
 

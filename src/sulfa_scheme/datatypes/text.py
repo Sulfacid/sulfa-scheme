@@ -1,6 +1,6 @@
 from . import DataType, SelfEvaluating
 from ..exception import TypeMismatch, AccessToUninitialized, Immutable, UnknownIdentifier, InvalidValue
-from ..evaluator import Transition
+from ..evaluator.core import Transition
 
 
 from typing import cast

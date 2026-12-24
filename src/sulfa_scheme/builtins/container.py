@@ -1,7 +1,7 @@
 from . import bind_builtin, builtin_proc
-from ..datatypes import DataType, Unspecified, scheme_eqv, scheme_eq, scheme_equal
+from ..datatypes import DataType, Unspecified
 from ..datatypes.boolean import Boolean
-from ..datatypes.container import Pair, Nil, make_list, ensure_list, is_list, Vector, list_to_python_list
+from ..datatypes.container import Pair, Nil, make_list, ensure_list, is_list, Vector
 from ..datatypes.convert import list2vector, vector2list
 from ..datatypes.number import Number
 from ..exception import InvalidValue
@@ -186,7 +186,7 @@ def _builtin_memq(env, obj, lst) -> Pair | Boolean:
     lst = ensure_list(lst, nullable=False)
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
-        if scheme_eq(obj, lst.fst):
+        if obj.eq(lst.fst):
             return lst
         lst = lst.snd
     return Boolean(False)
@@ -196,7 +196,7 @@ def _builtin_memv(env, obj, lst) -> Pair | Boolean:
     lst = ensure_list(lst, nullable=False)
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
-        if scheme_eqv(obj, lst.fst):
+        if obj.eqv(lst.fst):
             return lst
         lst = lst.snd
     return Boolean(False)
@@ -206,7 +206,7 @@ def _builtin_member(env, obj, lst) -> Pair | Boolean:
     lst = ensure_list(lst, nullable=False)
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
-        if scheme_equal(obj, lst.fst):
+        if obj.eqaul(lst.fst):
             return lst
         lst = lst.snd
     return Boolean(False)
@@ -217,7 +217,7 @@ def _builtin_assq(env, obj, lst) -> Pair | Boolean:
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
         entry = Pair.ensure_pair(lst.fst)
-        if scheme_eq(obj, entry.fst):
+        if obj.eq(entry.fst):
             return entry
         lst = lst.snd
     return Boolean(False)
@@ -228,7 +228,7 @@ def _builtin_assv(env, obj, lst) -> Pair | Boolean:
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
         entry = Pair.ensure_pair(lst.fst)
-        if scheme_eqv(obj, entry.fst):
+        if obj.eqv(entry.fst):
             return entry
         lst = lst.snd
     return Boolean(False)
@@ -239,7 +239,7 @@ def _builtin_assoc(env, obj, lst) -> Pair | Boolean:
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
         entry = Pair.ensure_pair(lst.fst)
-        if scheme_equal(obj, entry.fst):
+        if obj.eqaul(entry.fst):
             return entry
         lst = lst.snd
     return Boolean(False)

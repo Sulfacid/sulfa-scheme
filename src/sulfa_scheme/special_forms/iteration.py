@@ -4,7 +4,7 @@ from ..datatypes.container import list_to_python_list, ensure_list
 from ..datatypes.text import Symbol
 from ..datatypes.boolean import Boolean
 from ..environment import Environment
-from ..evaluator import Transition, KontFrame, EvalCtrl, make_seq_transition
+from ..evaluator.core import Transition, KontFrame, EvalCtrl, make_seq_transition
 from ..exception import InvalidForm
 
 

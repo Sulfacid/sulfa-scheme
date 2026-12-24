@@ -1,7 +1,7 @@
 from . import special_form, ensure_arity
 from ..datatypes import DataType, Unspecified
 from ..environment import Environment
-from ..evaluator import Transition, make_seq_transition
+from ..evaluator.core import Transition, make_seq_transition
 
 
 from typing import Sequence

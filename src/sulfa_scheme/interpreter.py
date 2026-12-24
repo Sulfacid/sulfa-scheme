@@ -1,17 +1,21 @@
 from .environment import Environment
-from .datatypes import DataType
 from .datatypes.io import InputPort, OutputPort
 from .builtins import BUILTIN_CATALOG
 from .builtins import load_builtins, builtin_proc, bind_builtin
 from .special_forms import load_special_forms
-from .evaluator import scheme_evaluate, scheme_render
-from .reader import scheme_read
+from .api import scheme_evaluate, scheme_render, scheme_read
 from .exception import SchemeError
 from . import trace, io_context
 from .streams import InputStream, OutputStream, StdInputStream, StdOutputStream
 
 from dataclasses import dataclass
 from contextlib import contextmanager
+
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .datatypes import DataType
 
 
 @dataclass
@@ -71,7 +75,7 @@ class Interpreter:
         """Remove builtin procedures from this interpreter before boot.
 
         Unknown names are ignored. Special forms cannot be excluded.
-        Raises RuntimeError if the interpreter has already booted.
+        Raises `RuntimeError` if the interpreter has already booted.
         """
         self._ensure_not_booted()
         for name in names:
@@ -82,20 +86,23 @@ class Interpreter:
         """Bind a Scheme value as a builtin under `name` before boot.
 
         Overrides any catalog builtin with the same name.
-        Raises RuntimeError if the interpreter has already booted.
+        Raises `RuntimeError` if the interpreter has already booted.
         """
         self._ensure_not_booted()
         bind_builtin(name, datum, table=self._builtin_table)
 
-    def builtin_proc_installer(self, name: str, min_args: int, max_args: int | None):
+    def builtin_proc_installer(self, name: str, min_args: int, max_args: int | None, *, aliases=(), returns_transition=True):
         """Return a decorator installing a Python callable as a builtin proc.
         
-        The decorated function is called as `fn(env, *args)`, 
-        and must return a Scheme `DataType`
-        Raises RuntimeError if the interpreter has already booted.
+        The decorated function is called as `fn(env, *args)`.
+        By default, it must return a Scheme `DataType`.
+        when `returns_transition` is on, it must handle the CEK itself by returning a `Transition`. 
+        (for more, see `evaluator.core.Transition`)
+
+        Raises `RuntimeError` if the interpreter has already booted.
         """
         self._ensure_not_booted()
-        return builtin_proc(name, min_args, max_args, table=self._builtin_table)
+        return builtin_proc(name, min_args, max_args, table=self._builtin_table, aliases=aliases, returns_transition=returns_transition)
 
     def boot(self):
         """Initialize the global environment and install builtins/special forms.
@@ -128,7 +135,7 @@ class Interpreter:
     def catch_scheme_errors(self):
         """Capture a SchemeError raised inside the block.
 
-        KeyboardInterrupt, SystemExit, RuntimeError and other Python errors
+        `KeyboardInterrupt`, `SystemExit`, `RuntimeError` and other Python errors
         are not captured.
         """
         scope = ErrorScope()

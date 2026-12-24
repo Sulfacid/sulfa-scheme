@@ -296,11 +296,3 @@ def read_all(reader: InputStream) -> list[DataType]:
         if isinstance(datum, EofObject):
             return res
         res.append(datum)
-
-@guard_native
-def scheme_read(text) -> list[DataType]:
-    return read_all(StringInputStream(text))
-
-@guard_native
-def scheme_read_one(text: str) -> DataType:
-    return read_one(StringInputStream(text))

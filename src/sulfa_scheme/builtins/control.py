@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator import Transition, ApplyCtrl, KontFrame
+from ..evaluator.core import Transition, ApplyCtrl, KontFrame, CallCCCtrl
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
@@ -78,3 +78,8 @@ def _builtin_foreach(env, proc, *ops) -> Transition:
 @builtin_proc("force", 1, 1, returns_transition=True)
 def _builtin_force(env, promise) -> Transition:
     return Promise.ensure_promise(promise).force()
+
+
+@builtin_proc("call-with-current-continuation", 1, 1, returns_transition=True, aliases=("call/cc", ))
+def _builtin_callcc(env, proc) -> Transition:
+    return Transition(CallCCCtrl(env, proc), ())

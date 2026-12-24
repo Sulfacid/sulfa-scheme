@@ -1,6 +1,6 @@
 from ..datatypes import DataType
 from ..datatypes.applicable import Procedure
-from ..evaluator import Transition
+from ..evaluator.core import Transition
 from ..environment import Environment
 from ..exception import ArityError
 
@@ -10,9 +10,12 @@ BUILTIN_CATALOG: dict[str, DataType] = {}
 def bind_builtin(name, val: DataType, *, table=BUILTIN_CATALOG):
     table[name] = val
 
-def builtin_proc(name, min_args, max_args, *, table=BUILTIN_CATALOG, returns_transition=False):
+def builtin_proc(name, min_args, max_args, *, table=BUILTIN_CATALOG, returns_transition=False, aliases=()):
     def reg(fn):
-        bind_builtin(name, _BuiltinProcedure(name, fn, min_args, max_args, fn_returns_transition=returns_transition), table=table)
+        proc = _BuiltinProcedure(name, fn, min_args, max_args, fn_returns_transition=returns_transition)
+        bind_builtin(name, proc, table=table)
+        for alias in aliases:
+            bind_builtin(alias, proc, table=table)
         return fn
     return reg
 

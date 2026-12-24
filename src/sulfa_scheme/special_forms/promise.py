@@ -2,7 +2,7 @@ from . import special_form, ensure_arity
 from ..environment import Environment
 from ..datatypes import DataType
 from ..datatypes.promise import Promise
-from ..evaluator import Transition
+from ..evaluator.core import Transition
 
 
 from typing import Sequence

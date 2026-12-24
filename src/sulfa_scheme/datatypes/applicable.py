@@ -1,5 +1,5 @@
 from . import SelfEvaluating, Unspecified
-from ..evaluator import make_seq_transition, Transition, EvalCtrl, KontFrame, ApplyCtrl, OperandsFrame
+from ..evaluator.core import make_seq_transition, Transition, EvalCtrl, KontFrame, ApplyCtrl, OperandsFrame, JumpCtrl
 from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
@@ -96,3 +96,16 @@ class Macro(Applicable):
 
     def render(self):
         return "#<macro>"
+
+
+class Continuation(Procedure):
+    def __init__(self, frames: tuple[KontFrame, ...]):
+        self.frames = frames
+
+    def apply(self, env, arguments):
+        if len(arguments) != 1:
+            raise ArityError((1, 1), len(arguments), self.render())
+        return Transition(JumpCtrl(self, arguments[0]), ())
+
+    def render(self):
+        return "#<continuation>"

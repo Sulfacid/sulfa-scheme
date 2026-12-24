@@ -2,7 +2,7 @@ from . import special_form, ensure_arity, is_aux_keyword
 from ..environment import Environment
 from ..datatypes import DataType
 from ..datatypes.container import Pair, Vector, ensure_list, list_to_python_list, make_list
-from ..evaluator import Transition, KontFrame, Control, EvalCtrl
+from ..evaluator.core import Transition, KontFrame, Control, EvalCtrl
 
 
 from typing import Sequence, cast

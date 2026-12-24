@@ -8,9 +8,8 @@ if TYPE_CHECKING:
 
 
 def _render_value(val) -> str:
-    from .evaluator import scheme_render
     try:
-        return scheme_render(val)
+        return val.render()
     except Exception:
         return f"<{getattr(val, 'TYPENAME', 'unrenderable')}>"
 

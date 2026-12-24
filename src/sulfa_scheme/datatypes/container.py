@@ -1,7 +1,7 @@
 from . import DataType, SelfEvaluating
 from .. import trace
 from ..exception import TypeMismatch, VectorNotEvaluable, Immutable, AccessToUninitialized, InvalidValue
-from ..evaluator import Transition, ResolveOpCtrl, OperatorFrame, KontFrame
+from ..evaluator.core import Transition, ResolveOpCtrl, OperatorFrame, KontFrame
 
 
 from typing import cast, Sequence

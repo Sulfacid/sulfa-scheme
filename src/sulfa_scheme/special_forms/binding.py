@@ -4,7 +4,7 @@ from ..datatypes.text import Symbol
 from ..datatypes.applicable import LambdaProcedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Pair
 from ..environment import Environment
-from ..evaluator import Transition, KontFrame, make_seq_transition, EvalCtrl, InvokeCtrl
+from ..evaluator.core import Transition, KontFrame, make_seq_transition, EvalCtrl, InvokeCtrl
 from ..exception import InvalidForm
 
 
