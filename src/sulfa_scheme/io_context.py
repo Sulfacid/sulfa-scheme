@@ -1,5 +1,4 @@
 from .datatypes.io import InputPort, OutputPort
-from .streams import StdInputStream, StdOutputStream
 
 
 from contextvars import ContextVar
@@ -23,6 +22,18 @@ def current_output() -> OutputPort:
 
 def write_current_output(text: str) -> None:
     current_output().stream.write_str(text)
+
+def get_current_input() -> InputPort | None:
+    return _current_input.get()
+
+def set_current_input(port: InputPort | None) -> None:
+    _current_input.set(port)
+
+def get_current_output() -> OutputPort | None:
+    return _current_output.get()
+
+def set_current_output(port: OutputPort | None) -> None:
+    _current_output.set(port)
 
 @contextmanager
 def use_ports(input_port: InputPort | None=None, output_port: OutputPort | None=None):

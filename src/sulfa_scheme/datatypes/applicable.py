@@ -4,6 +4,7 @@ from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
 from ..exception import InvalidForm, ArityError
+from ..winds import Wind
 
 
 class Applicable(SelfEvaluating):
@@ -73,6 +74,25 @@ class LambdaProcedure(Procedure):
         return f"#<lambda {params}>"
 
 
+class NativeProcedure(Procedure):
+    def __init__(self, name: str, fn, min_args: int = 0, max_args: int | None = 0, *, fn_returns_transition: bool = False):
+        self.name = name
+        self.fn = fn
+        self.min_args = min_args
+        self.max_args = max_args
+        self.fn_returns_transition = fn_returns_transition
+
+    def apply(self, env, arguments):
+        if len(arguments) < self.min_args or (self.max_args is not None and len(arguments) > self.max_args):
+            raise ArityError((self.min_args, self.max_args), len(arguments), self.name)
+        if self.fn_returns_transition:
+            return self.fn(env, *arguments)
+        return Transition.value(self.fn(env, *arguments))
+
+    def render(self) -> str:
+        return f"#<procedure {self.name}>"
+
+
 class _MacroExpandFrame(KontFrame):
     def __init__(self, env):
         self.env = env
@@ -99,9 +119,10 @@ class Macro(Applicable):
 
 
 class Continuation(Procedure):
-    def __init__(self, frames: tuple[KontFrame, ...], trace: tuple):
+    def __init__(self, frames: tuple[KontFrame, ...], trace: tuple, winds: tuple[Wind, ...]):
         self.frames = frames
         self.trace = trace
+        self.winds = winds
 
     def apply(self, env, arguments):
         if len(arguments) != 1:

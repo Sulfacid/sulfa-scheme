@@ -1,5 +1,7 @@
-from . import DataType, SelfEvaluating
-from ..evaluator.core import KontFrame, Transition, EvalCtrl
+from __future__ import annotations
+from . import DataType, SelfEvaluating, Unspecified
+from .applicable import NativeProcedure
+from ..evaluator.core import KontFrame, Transition, EvalCtrl, Control, start_dynamic_wind
 from ..exception import TypeMismatch, InvalidValue
 from ..environment import Environment
 
@@ -12,8 +14,16 @@ class _ForceFrame(KontFrame):
         self.promise.complete_force(value)
         return Transition.value(value)
 
-    def on_error(self):
-        self.promise.abort_force()
+
+class _ForceEvalCtrl(Control):
+    def __init__(self, promise: Promise):
+        self.promise = promise
+
+    def execute(self):
+        return Transition(
+            EvalCtrl(self.promise.env, self.promise.expr),
+            (_ForceFrame(self.promise), ),
+        )
 
 
 class Promise(SelfEvaluating):
@@ -31,15 +41,20 @@ class Promise(SelfEvaluating):
             return Transition.value(self.cached)
         if self.forcing:
             raise InvalidValue("recursive force")
+        before = NativeProcedure("promise-force-before", lambda _env: self._begin_force())
+        after = NativeProcedure("promise-force-after", lambda _env: self._end_force())
+        return start_dynamic_wind(self.env, before, _ForceEvalCtrl(self), after)
+
+    def _begin_force(self) -> Unspecified:
         self.forcing = True
-        return Transition(EvalCtrl(self.env, self.expr), (_ForceFrame(self), ))
+        return Unspecified()
+
+    def _end_force(self) -> Unspecified:
+        self.forcing = False
+        return Unspecified()
 
     def complete_force(self, value: DataType):
         self.cached = value
-        self.forcing = False
-
-    def abort_force(self):
-        self.cached = None
         self.forcing = False
 
     @staticmethod

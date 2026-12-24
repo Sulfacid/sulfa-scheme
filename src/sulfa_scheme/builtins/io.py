@@ -1,13 +1,18 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator.core import KontFrame, make_seq_transition, Transition, ApplyCtrl
+from ..datatypes.applicable import NativeProcedure
+from ..evaluator.core import make_seq_transition, Transition, ApplyCtrl, start_dynamic_wind
 from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject
 from ..datatypes.text import Character, String
 from ..reader import read_one, read_all
 from ..streams import FileInputStream, FileOutputStream
 from ..environment import Environment
-from ..io_context import current_input, current_output, use_ports
+from ..io_context import (
+    current_input, current_output,
+    get_current_input, set_current_input,
+    get_current_output, set_current_output,
+)
 
 
 
@@ -110,46 +115,76 @@ def _builtin_close_output_port(env, port) -> Unspecified:
     return Unspecified()
 
 
-class _ClosePortFrame(KontFrame):
-    def __init__(self, port: InputPort | OutputPort):
-        self.port = port
+def _noop(env) -> Unspecified:
+    return Unspecified()
 
-    def resume(self, value):
-        self.port.stream.close()
-        return Transition.value(value)
 
-    def on_error(self):
-        self.port.stream.close()
+def _close_port(port: InputPort | OutputPort) -> Unspecified:
+    port.stream.close()
+    return Unspecified()
+
 
 @builtin_proc("call-with-input-file", 2, 2, returns_transition=True)
 def _builtin_call_with_input_file(env, filename, proc) -> Transition:
     port = _builtin_open_input_file(env, filename)
-    return Transition(ApplyCtrl(env, proc, (port, )), (_ClosePortFrame(port), ))
+    return start_dynamic_wind(
+        env,
+        NativeProcedure("call-with-input-file-before", _noop),
+        ApplyCtrl(env, proc, (port, )),
+        NativeProcedure("call-with-input-file-after", lambda _env: _close_port(port)),
+    )
 
 @builtin_proc("call-with-output-file", 2, 2, returns_transition=True)
 def _builtin_call_with_output_file(env, filename, proc) -> Transition:
     port = _builtin_open_output_file(env, filename)
-    return Transition(ApplyCtrl(env, proc, (port, )), (_ClosePortFrame(port), ))
+    return start_dynamic_wind(
+        env,
+        NativeProcedure("call-with-output-file-before", _noop),
+        ApplyCtrl(env, proc, (port, )),
+        NativeProcedure("call-with-output-file-after", lambda _env: _close_port(port)),
+    )
 
-# TODO: winds
+@builtin_proc("with-input-from-file", 2, 2, returns_transition=True)
+def _builtin_with_input_from_file(env, filename, thunk) -> Transition:
+    port = _builtin_open_input_file(env, filename)
+    saved_input: list[InputPort | None] = [None]
 
-# @builtin_proc("with-input-from-file", 2, 2, returns_transition=True)
-# def _builtin_with_input_from_file(env, filename, thunk) -> DataType:
-#     port = _builtin_open_input_file(env, filename)
-#     try:
-#         with use_ports(input_port=port):
-#             return scheme_apply(env, thunk, [])
-#     finally:
-#         port.stream.close()
+    def before(_env) -> Unspecified:
+        saved_input[0] = get_current_input()
+        set_current_input(port)
+        return Unspecified()
 
-# @builtin_proc("with-output-to-file", 2, 2, returns_transition=True)
-# def _builtin_with_output_to_file(env, filename, thunk) -> DataType:
-#     port = _builtin_open_output_file(env, filename)
-#     try:
-#         with use_ports(output_port=port):
-#             return scheme_apply(env, thunk, [])
-#     finally:
-#         port.stream.close()
+    def after(_env) -> Unspecified:
+        set_current_input(saved_input[0])
+        return _close_port(port)
+
+    return start_dynamic_wind(
+        env,
+        NativeProcedure("with-input-from-file-before", before),
+        ApplyCtrl(env, thunk, ()),
+        NativeProcedure("with-input-from-file-after", after),
+    )
+
+@builtin_proc("with-output-to-file", 2, 2, returns_transition=True)
+def _builtin_with_output_to_file(env, filename, thunk) -> Transition:
+    port = _builtin_open_output_file(env, filename)
+    saved_output: list[OutputPort | None] = [None]
+
+    def before(_env) -> Unspecified:
+        saved_output[0] = get_current_output()
+        set_current_output(port)
+        return Unspecified()
+
+    def after(_env) -> Unspecified:
+        set_current_output(saved_output[0])
+        return _close_port(port)
+
+    return start_dynamic_wind(
+        env,
+        NativeProcedure("with-output-to-file-before", before),
+        ApplyCtrl(env, thunk, ()),
+        NativeProcedure("with-output-to-file-after", after),
+    )
 
 def _root_env(env: Environment) -> Environment:
     while env.parent is not None:

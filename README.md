@@ -12,13 +12,13 @@ A Scheme interpreter based on [R5RS](https://conservatory.scheme.org/schemers/Do
 
 ### Not Implemented Yet
 
-- [ ] `define-syntax`, `syntax-rules`, `let-syntax`, `letrec-syntax`
-- [ ] `call/cc`, `dynamic-wind`, `values`, `call-with-values`
+- `define-syntax`, `syntax-rules`, `let-syntax`, `letrec-syntax`
+- `values`, `call-with-values`
 
 ### Planned extensions
 
-- [ ] `help`
-- [ ] `turtle` graphics library
+- `help`
+- `turtle` graphics library
 
 ## Installation
 

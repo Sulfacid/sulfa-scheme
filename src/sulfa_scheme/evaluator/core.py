@@ -1,5 +1,6 @@
 from __future__ import annotations
 from ..environment import Environment
+from .. import winds
 
 
 from typing import TYPE_CHECKING, Sequence
@@ -65,6 +66,37 @@ class SeqFrame(KontFrame):
         )
 
 
+class WindBeforeFrame(KontFrame):
+    def __init__(self, wind: winds.Wind, body: Control):
+        self.wind = wind
+        self.body = body
+
+    def resume(self, value):
+        winds.push(self.wind)
+        return Transition(self.body, (WindBodyFrame(self.wind), ))
+
+
+class WindBodyFrame(KontFrame):
+    def __init__(self, wind: winds.Wind):
+        self.wind = wind
+
+    def resume(self, value):
+        popped = winds.pop()
+        assert popped is self.wind
+        return Transition(
+            ApplyCtrl(self.wind.env, self.wind.after, ()),
+            (WindAfterFrame(value), ),
+        )
+
+
+class WindAfterFrame(KontFrame):
+    def __init__(self, result: DataType):
+        self.result = result
+
+    def resume(self, value):
+        return Transition.value(self.result)
+
+
 class Control:
     def execute(self) -> Transition:
         raise NotImplementedError
@@ -120,6 +152,26 @@ class JumpCtrl(Control):
         self.value = value
 
 
+class WindTravelCtrl(Control):
+    def __init__(
+        self,
+        continuation: Continuation,
+        value: DataType,
+        exits: tuple[winds.Wind, ...],
+        enters: tuple[winds.Wind, ...],
+    ):
+        self.continuation = continuation
+        self.value = value
+        self.exits = exits
+        self.enters = enters
+
+
+class WindUnwindCtrl(Control):
+    def __init__(self, error: Exception, exits: tuple[winds.Wind, ...]):
+        self.error = error
+        self.exits = exits
+
+
 class CallCCCtrl(Control):
     def __init__(self, env: Environment, proc: DataType):
         self.env = env
@@ -145,3 +197,8 @@ def make_seq_transition(env: Environment, seq: Sequence[DataType], empty_val: Da
         return Transition.value(empty_val)
     rest = tuple(seq[1:])
     return Transition(EvalCtrl(env, seq[0]), (SeqFrame(env, rest), ) if rest else ())
+
+
+def start_dynamic_wind(env: Environment, before: DataType, body: Control, after: DataType) -> Transition:
+    wind = winds.Wind(env, before, after)
+    return Transition(ApplyCtrl(env, before, ()), (WindBeforeFrame(wind, body), ))
