@@ -91,7 +91,7 @@ class Interpreter:
         self._ensure_not_booted()
         bind_builtin(name, datum, table=self._builtin_table)
 
-    def builtin_proc_installer(self, name: str, min_args: int, max_args: int | None, *, aliases=(), returns_transition=True):
+    def builtin_proc_installer(self, name: str, min_args: int, max_args: int | None, *, aliases=(), returns_transition=False):
         """Return a decorator installing a Python callable as a builtin proc.
         
         The decorated function is called as `fn(env, *args)`.

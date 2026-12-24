@@ -29,23 +29,3 @@ def scheme_display(val: DataType) -> str:
 
 def scheme_evaluate(env: Environment, expr: DataType) -> DataType:
     return cek_machine(EvalCtrl(env, expr))
-
-
-def scheme_eqv_key(val: DataType) -> tuple:
-    return val.eqv_key()
-
-
-def scheme_eqv(val1: DataType, val2: DataType) -> bool:
-    return scheme_eqv_key(val1) == scheme_eqv_key(val2)
-
-
-def scheme_eq_key(val: DataType) -> tuple:
-    return val.eq_key()
-
-
-def scheme_eq(val1: DataType, val2: DataType) -> bool:
-    return scheme_eq_key(val1) == scheme_eq_key(val2)
-
-
-def scheme_equal(val1: DataType, val2: DataType) -> bool:
-    return val1.equal(val2)

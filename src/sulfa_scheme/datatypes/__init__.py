@@ -62,3 +62,23 @@ class Unspecified(SelfEvaluating):
 
     def render(self):
         return "#<unspecified>"
+
+
+def eqv_key(val: DataType) -> tuple:
+    return val.eqv_key()
+
+
+def eqv(val1: DataType, val2: DataType) -> bool:
+    return eqv_key(val1) == eqv_key(val2)
+
+
+def eq_key(val: DataType) -> tuple:
+    return val.eq_key()
+
+
+def eq(val1: DataType, val2: DataType) -> bool:
+    return eq_key(val1) == eq_key(val2)
+
+
+def equal(val1: DataType, val2: DataType) -> bool:
+    return val1.equal(val2)

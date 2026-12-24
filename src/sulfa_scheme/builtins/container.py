@@ -1,5 +1,5 @@
 from . import bind_builtin, builtin_proc
-from ..datatypes import DataType, Unspecified
+from ..datatypes import DataType, Unspecified, eq, eqv, equal
 from ..datatypes.boolean import Boolean
 from ..datatypes.container import Pair, Nil, make_list, ensure_list, is_list, Vector
 from ..datatypes.convert import list2vector, vector2list
@@ -186,7 +186,7 @@ def _builtin_memq(env, obj, lst) -> Pair | Boolean:
     lst = ensure_list(lst, nullable=False)
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
-        if obj.eq(lst.fst):
+        if eq(obj, lst.fst):
             return lst
         lst = lst.snd
     return Boolean(False)
@@ -196,7 +196,7 @@ def _builtin_memv(env, obj, lst) -> Pair | Boolean:
     lst = ensure_list(lst, nullable=False)
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
-        if obj.eqv(lst.fst):
+        if eqv(obj, lst.fst):
             return lst
         lst = lst.snd
     return Boolean(False)
@@ -206,7 +206,7 @@ def _builtin_member(env, obj, lst) -> Pair | Boolean:
     lst = ensure_list(lst, nullable=False)
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
-        if obj.eqaul(lst.fst):
+        if equal(obj, lst.fst):
             return lst
         lst = lst.snd
     return Boolean(False)
@@ -217,7 +217,7 @@ def _builtin_assq(env, obj, lst) -> Pair | Boolean:
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
         entry = Pair.ensure_pair(lst.fst)
-        if obj.eq(entry.fst):
+        if eq(obj, entry.fst):
             return entry
         lst = lst.snd
     return Boolean(False)
@@ -228,7 +228,7 @@ def _builtin_assv(env, obj, lst) -> Pair | Boolean:
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
         entry = Pair.ensure_pair(lst.fst)
-        if obj.eqv(entry.fst):
+        if eqv(obj, entry.fst):
             return entry
         lst = lst.snd
     return Boolean(False)
@@ -239,7 +239,7 @@ def _builtin_assoc(env, obj, lst) -> Pair | Boolean:
     while not isinstance(lst, Nil):
         lst = cast(Pair, lst)
         entry = Pair.ensure_pair(lst.fst)
-        if obj.eqaul(entry.fst):
+        if equal(obj, entry.fst):
             return entry
         lst = lst.snd
     return Boolean(False)

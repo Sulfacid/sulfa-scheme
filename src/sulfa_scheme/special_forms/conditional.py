@@ -1,6 +1,6 @@
 from . import special_form, ensure_arity, is_aux_keyword
 from ..environment import Environment
-from ..datatypes import DataType, Unspecified
+from ..datatypes import DataType, Unspecified, eqv_key
 from ..datatypes.boolean import Boolean
 from ..datatypes.container import ensure_list, list_to_python_list, Pair
 from ..exception import InvalidForm
@@ -89,7 +89,7 @@ class _CaseFrame(KontFrame):
         self.else_case = else_case
 
     def resume(self, value):
-        key_val = value.eqv_key()
+        key_val = eqv_key(value)
         if key_val in self.cases:
             exprs = self.cases[key_val]
             return make_seq_transition(self.env, exprs, Unspecified())
@@ -114,7 +114,7 @@ def _sf_case(env: Environment, ops: Sequence[DataType]) -> Transition:
             continue
         datum_list = list_to_python_list(ensure_list(datum_exprs, nullable=True))
         for datum in datum_list:
-            key_datum = datum.eqv_key()
+            key_datum = eqv_key(datum)
             if key_datum in seen_data:
                 raise InvalidForm("duplicate datum")
             seen_data[key_datum] = tuple(list_to_python_list(ensure_list(exprs, nullable=False)))
