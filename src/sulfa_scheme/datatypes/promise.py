@@ -5,11 +5,11 @@ from ..environment import Environment
 
 
 class _ForceFrame(KontFrame):
-    def __init__(self, promise):
+    def __init__(self, promise: Promise):
         self.promise = promise
 
     def resume(self, value):
-        self.promise.complete_force(value)
+        self.promise._complete_force(value)
         return Transition.value(value)
 
 
