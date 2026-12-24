@@ -1,0 +1,54 @@
+from ..environment import Environment
+from ..datatypes import DataType
+from ..datatypes.text import Symbol
+from ..datatypes.applicable import Applicable
+from ..exception import ArityError
+
+
+from typing import Sequence
+
+
+SPECIALFORM_TABLE = {}
+
+
+def load_special_forms(bind_to_env: Environment):
+    """Caller ensure defining all special forms before call."""
+    for k, v in SPECIALFORM_TABLE.items():
+        bind_to_env.bind_syntax(k, v)
+
+
+class _SpecialForm(Applicable):
+    def __init__(self, name: str, fn):
+        self.name = name
+        self.fn = fn
+
+    def invoke(self, env, operands):
+        return self.fn(env, operands)
+
+    def evaluate(self, env):
+        assert False
+
+
+def special_form(name):
+    def reg(fn):
+        SPECIALFORM_TABLE[name] = _SpecialForm(name, fn)
+        return fn
+    return reg
+
+
+def ensure_arity(min: int, max: int | None, got: Sequence[DataType], formname: str) -> Sequence[DataType]:
+    if len(got) < min or (max is not None and len(got) > max):
+        raise ArityError((min, max), len(got), formname)
+    return got
+
+
+def is_aux_keyword(env: Environment, val: DataType, name: str) -> bool:
+    if not isinstance(val, Symbol) or val.name != name:
+        return False
+    binding = env.lookup(name)
+    if binding is None:
+        return True
+    return isinstance(binding.value, _SpecialForm) and binding.value.name == name
+
+
+from . import conditional, binding, definition, quotation, promise, iteration, sequencing

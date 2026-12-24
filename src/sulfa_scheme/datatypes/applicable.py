@@ -62,6 +62,17 @@ class Procedure(Applicable):
         return ("procedure", id(self))
 
 
+class LambdaProcedure(Procedure):
+    def render(self):
+        if self.parameters and self.param_rest:
+            params = f"({' '.join(self.parameters)} . {self.param_rest})"
+        elif self.param_rest:
+            params = self.param_rest
+        else:
+            params = f"({' '.join(self.parameters)})"
+        return f"#<lambda {params}>"
+
+
 class _MacroExpandFrame(KontFrame):
     def __init__(self, env):
         self.env = env

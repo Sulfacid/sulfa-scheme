@@ -1,7 +1,7 @@
 from . import DataType, SelfEvaluating
 from .. import trace
 from ..exception import TypeMismatch, VectorNotEvaluable, Immutable, AccessToUninitialized, InvalidValue
-from ..evaluator import Transition, ResolveOpCtrl, OperatorFrame, KontFrame, ValueCtrl
+from ..evaluator import Transition, ResolveOpCtrl, OperatorFrame, KontFrame
 
 
 from typing import cast, Sequence
@@ -10,7 +10,7 @@ from typing import cast, Sequence
 class TracePopFrame(KontFrame):
     def resume(self, value):
         trace.pop()
-        return Transition(ValueCtrl(value), ())
+        return Transition.value(value)
 
 
 class Pair(DataType):

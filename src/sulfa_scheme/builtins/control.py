@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator import Transition, ApplyCtrl, EvalCtrl, ValueCtrl, KontFrame
+from ..evaluator import Transition, ApplyCtrl, EvalCtrl, KontFrame
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
@@ -48,7 +48,7 @@ class _IterFrame(KontFrame):
                 ApplyCtrl(self.env, self.proc, self.pending[0]), 
                 (_IterFrame(self.env, self.proc, done, self.pending[1:], returns=self.returns), )
             )
-        return Transition(ValueCtrl(make_list(self.done) if self.returns else Unspecified()), ())
+        return Transition.value(make_list(self.done) if self.returns else Unspecified())
 
 @builtin_proc("map", 2, None, returns_transition=True)
 def _builtin_map(env, proc, *ops) -> Transition:
@@ -60,7 +60,7 @@ def _builtin_map(env, proc, *ops) -> Transition:
     pending = tuple(zip(*ops))
     if pending:
         return Transition(ApplyCtrl(env, proc, pending[0]), (_IterFrame(env, proc, (), pending[1:], returns=True), ))
-    return Transition(ValueCtrl(Nil()), ())
+    return Transition.value(Nil())
 
 @builtin_proc("for-each", 2, None, returns_transition=True)
 def _builtin_foreach(env, proc, *ops) -> Transition:
@@ -72,7 +72,7 @@ def _builtin_foreach(env, proc, *ops) -> Transition:
     pending = tuple(zip(*ops))
     if pending:
         return Transition(ApplyCtrl(env, proc, pending[0]), (_IterFrame(env, proc, (), pending[1:], returns=False), ))
-    return Transition(ValueCtrl(Unspecified()), ())
+    return Transition.value(Unspecified())
 
 
 @builtin_proc("force", 1, 1, returns_transition=True)

@@ -1,6 +1,6 @@
 from ..datatypes import DataType
 from ..datatypes.applicable import Procedure
-from ..evaluator import Transition, ValueCtrl
+from ..evaluator import Transition
 from ..environment import Environment
 from ..exception import ArityError
 
@@ -35,7 +35,7 @@ class _BuiltinProcedure(Procedure):
             raise ArityError((self.min_args, self.max_args), len(arguments), self.name)
         if self.fn_returns_transition:
             return self.fn(env, *arguments)
-        return Transition(ValueCtrl(self.fn(env, *arguments)), ())
+        return Transition.value(self.fn(env, *arguments))
 
     def render(self) -> str:
         return f"#<builtin-proc {self.name}>"

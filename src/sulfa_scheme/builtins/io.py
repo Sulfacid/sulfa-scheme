@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator import scheme_render, scheme_display, KontFrame, make_seq_transition, Transition, ApplyCtrl, EvalCtrl, ValueCtrl
+from ..evaluator import scheme_render, scheme_display, KontFrame, make_seq_transition, Transition, ApplyCtrl
 from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject
 from ..datatypes.text import Character, String
@@ -116,7 +116,7 @@ class _ClosePortFrame(KontFrame):
 
     def resume(self, value):
         self.port.stream.close()
-        return Transition(ValueCtrl(value), ())
+        return Transition.value(value)
 
     def on_error(self):
         self.port.stream.close()
@@ -131,23 +131,25 @@ def _builtin_call_with_output_file(env, filename, proc) -> Transition:
     port = _builtin_open_output_file(env, filename)
     return Transition(ApplyCtrl(env, proc, (port, )), (_ClosePortFrame(port), ))
 
-@builtin_proc("with-input-from-file", 2, 2, returns_transition=True)
-def _builtin_with_input_from_file(env, filename, thunk) -> DataType:
-    port = _builtin_open_input_file(env, filename)
-    try:
-        with use_ports(input_port=port):
-            return scheme_apply(env, thunk, [])
-    finally:
-        port.stream.close()
+# TODO: winds
 
-@builtin_proc("with-output-to-file", 2, 2, returns_transition=True)
-def _builtin_with_output_to_file(env, filename, thunk) -> DataType:
-    port = _builtin_open_output_file(env, filename)
-    try:
-        with use_ports(output_port=port):
-            return scheme_apply(env, thunk, [])
-    finally:
-        port.stream.close()
+# @builtin_proc("with-input-from-file", 2, 2, returns_transition=True)
+# def _builtin_with_input_from_file(env, filename, thunk) -> DataType:
+#     port = _builtin_open_input_file(env, filename)
+#     try:
+#         with use_ports(input_port=port):
+#             return scheme_apply(env, thunk, [])
+#     finally:
+#         port.stream.close()
+
+# @builtin_proc("with-output-to-file", 2, 2, returns_transition=True)
+# def _builtin_with_output_to_file(env, filename, thunk) -> DataType:
+#     port = _builtin_open_output_file(env, filename)
+#     try:
+#         with use_ports(output_port=port):
+#             return scheme_apply(env, thunk, [])
+#     finally:
+#         port.stream.close()
 
 def _root_env(env: Environment) -> Environment:
     while env.parent is not None:

@@ -26,11 +26,10 @@ class Environment:
     def bind_syntax(self, name: str, syntax):
         self.table[name] = Binding("syntax", syntax)
 
-    @staticmethod
-    def where(env: Environment, name: str):
-        b = env.table.get(name)
+    def where(self, name: str) -> Environment | None:
+        b = self.table.get(name)
         if b is not None:
-            return env if b.kind == "value" else None
-        if env.parent is not None:
-            return Environment.where(env.parent, name)
+            return self if b.kind == "value" else None
+        if self.parent is not None:
+            return self.parent.where(name)
         return None

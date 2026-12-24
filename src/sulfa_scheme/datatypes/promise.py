@@ -1,5 +1,5 @@
 from . import DataType, SelfEvaluating
-from ..evaluator import KontFrame, Transition, ValueCtrl, EvalCtrl
+from ..evaluator import KontFrame, Transition, EvalCtrl
 from ..exception import TypeMismatch, InvalidValue
 from ..environment import Environment
 
@@ -10,7 +10,7 @@ class _ForceFrame(KontFrame):
 
     def resume(self, value):
         self.promise.complete_force(value)
-        return Transition(ValueCtrl(value), ())
+        return Transition.value(value)
 
 
 class Promise(SelfEvaluating):
@@ -25,7 +25,7 @@ class Promise(SelfEvaluating):
 
     def force(self) -> Transition:
         if self.cached is not None:
-            return Transition(ValueCtrl(self.cached), ())
+            return Transition.value(self.cached)
         if self.forcing:
             raise InvalidValue("recursive force")
         self.forcing = True

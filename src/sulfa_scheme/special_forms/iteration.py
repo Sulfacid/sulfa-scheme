@@ -1,0 +1,131 @@
+from . import special_form, ensure_arity
+from ..datatypes import DataType, Unspecified
+from ..datatypes.container import list_to_python_list, ensure_list
+from ..datatypes.text import Symbol
+from ..datatypes.boolean import Boolean
+from ..environment import Environment
+from ..evaluator import Transition, KontFrame, EvalCtrl, make_seq_transition
+from ..exception import InvalidForm
+
+
+from typing import Sequence, cast
+
+
+_NIS = tuple[str, DataType, DataType | None]
+_NS = tuple[str, DataType | None]
+
+
+class _DoInitFrame(KontFrame):
+    def __init__(self, env: Environment, cur_name: str | None, cur_step: DataType | None, done: tuple[_NIS, ...], pending: tuple[_NIS, ...], 
+                 test: DataType, loopbody: Sequence[DataType], tails: Sequence[DataType]):
+        self.cur_name = cur_name
+        self.cur_step = cur_step
+        self.env = env
+        self.done = done
+        self.pending = pending
+        self.test = test
+        self.loopbody = loopbody
+        self.tails = tails
+
+    def resume(self, value):
+        assert self.cur_name is not None
+        done = self.done + ((self.cur_name, value, self.cur_step), )
+        return self.next(done)
+
+    def next(self, done: tuple[_NIS, ...]):
+        if self.pending:
+            nxt = self.pending[0]
+            return Transition(
+                EvalCtrl(self.env, nxt[1]),
+                (_DoInitFrame(self.env, nxt[0], nxt[2], done, self.pending[1:], self.test, self.loopbody, self.tails), )
+            )
+        bound_env = Environment(self.env)
+        namestep_groups = []
+        for n, i, s in done:
+            bound_env.bind_value(n, i)
+            namestep_groups.append((n, s))
+        loop_frm = _DoLoopFrame(bound_env, self.env, tuple(namestep_groups), self.test, self.loopbody, self.tails)
+        return Transition(EvalCtrl(bound_env, self.test), (loop_frm, ))
+
+
+class _DoStepFrame(KontFrame):
+    def __init__(self, env: Environment, base_env: Environment, cur_name: str | None, done: tuple[_NS, ...], pending: tuple[_NS, ...], namestep_groups: tuple[_NS, ...],
+                 test: DataType, loopbody: Sequence[DataType], tails: Sequence[DataType]):
+        self.env = env
+        self.base_env = base_env
+        self.cur_name = cur_name
+        self.done = done
+        self.pending = pending
+        self.namestep_groups = namestep_groups
+        self.test = test
+        self.loopbody = loopbody
+        self.tails = tails
+
+    def resume(self, value):
+        done: tuple[_NS, ...]
+        if self.cur_name is not None:
+            done = self.done + ((self.cur_name, value), )
+        else:
+            done = self.done
+        pending = self.pending
+        while pending:
+            nxt = pending[0]
+            pending = pending[1:]
+            if nxt[1] is None:
+                b = self.env.lookup(nxt[0])
+                assert b is not None and b.kind == "value"
+                done = done + cast(tuple[_NS, ...], ((nxt[0], b.value), ))
+                continue
+            return Transition(
+                EvalCtrl(self.env, nxt[1]),
+                (_DoStepFrame(self.env, self.base_env, nxt[0], done, pending, self.namestep_groups, self.test, self.loopbody, self.tails), )
+            )
+        new_env = Environment(self.base_env)
+        for n, v in done:
+            new_env.bind_value(n, v)
+        loop_frm = _DoLoopFrame(new_env, self.base_env, self.namestep_groups, self.test, self.loopbody, self.tails)
+        return Transition(EvalCtrl(new_env, self.test), (loop_frm, ))
+    
+
+class _DoLoopFrame(KontFrame):
+    def __init__(self, env: Environment, base_env: Environment, namestep_groups: tuple[_NS, ...], 
+                 test: DataType, loopbody: Sequence[DataType], tails: Sequence[DataType]):
+        self.env = env
+        self.base_env = base_env
+        self.namestep_groups = namestep_groups
+        self.test = test
+        self.loopbody = loopbody
+        self.tails = tails
+
+    def resume(self, value):
+        if not Boolean.predicate(value):
+            t = make_seq_transition(self.env, self.loopbody, Unspecified())
+            return Transition(
+                t.control,
+                (_DoStepFrame(self.env, self.base_env, None, (), self.namestep_groups, self.namestep_groups, self.test, self.loopbody, self.tails), ) + t.kontframes
+            )
+        return make_seq_transition(self.env, self.tails, Unspecified())
+
+
+@special_form("do")
+def _sf_do(env: Environment, ops: Sequence[DataType]) -> Transition:
+    ops = ensure_arity(2, None, ops, "do")
+    head = list_to_python_list(ensure_list(ops[0], nullable=True))
+    test_group = list_to_python_list(ensure_list(ops[1], nullable=True))
+    if len(test_group) == 0:
+        raise InvalidForm("no test expression")
+    cmds = ops[2:]
+    seen_group = {}
+    for group in head:
+        group_lst = list_to_python_list(ensure_list(group, nullable=True))
+        if len(group_lst) < 2 or len(group_lst) > 3:
+            raise InvalidForm("a variable group must have a length of 2 or 3")
+        var = Symbol.ensure_symbol(group_lst[0])
+        init = group_lst[1]
+        step = group_lst[2] if group_lst[2:] else None
+        if var.name in seen_group:
+            raise InvalidForm("duplicate variable name")
+        seen_group[var.name] = (init, step)
+
+    frm = _DoInitFrame(env, None, None, (), tuple((n, i, s) for n, (i, s) in seen_group.items()), test_group[0], cmds, test_group[1:])
+    return frm.next(())

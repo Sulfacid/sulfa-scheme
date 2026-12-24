@@ -1,6 +1,6 @@
 from ..environment import Environment
 from ..exception import NotCallable
-from ..evaluator import Transition, ValueCtrl
+from ..evaluator import Transition
 from typing import Sequence
 
 
@@ -43,7 +43,7 @@ class DataType:
 
 class SelfEvaluating(DataType):
     def evaluate(self, env):
-        return Transition(ValueCtrl(self), ())
+        return Transition.value(self)
 
 
 class Unspecified(SelfEvaluating):

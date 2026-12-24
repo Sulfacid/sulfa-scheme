@@ -12,6 +12,13 @@ def _report_error(error: SchemeError):
     print(error.desc(), file=sys.stderr)
 
 
+def _read_line(prompt):
+    try:
+        return input(prompt)
+    except EOFError:
+        return None
+
+
 def shell(show_banner: bool = False, script: str | None = None):
     interp = Interpreter()
     interp.boot()
@@ -26,23 +33,24 @@ def shell(show_banner: bool = False, script: str | None = None):
         _do_run_source(script, interp)
     while True:
         try:
-            read = input("scm> ")
+            read = _read_line("scm> ")
+            if read is None:
+                return
             while True:
                 with interp.catch_scheme_errors() as scope:
                     exprs = interp.read(read)
-
                     for expr in exprs:
                         _shell_display(interp.eval(expr))
                 if not scope.ok:
                     if isinstance(scope.error, UnclosedError):
-                        read += "\n" + input("...> ")
+                        appendix = _read_line("...> ")
+                        if appendix is None:
+                            return
+                        read += "\n" + appendix
                         continue
                     else:
                         _report_error(cast(SchemeError, scope.error))
                 break
-        except EOFError:
-            print()
-            break
         except KeyboardInterrupt:
             print("\nKeyboardInterrupt")
 

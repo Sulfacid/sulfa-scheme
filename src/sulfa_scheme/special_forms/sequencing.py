@@ -1,0 +1,16 @@
+from . import special_form, ensure_arity
+from ..datatypes import DataType, Unspecified
+from ..environment import Environment
+from ..evaluator import Transition, make_seq_transition
+
+
+from typing import Sequence
+
+
+@special_form("begin")
+def _sf_begin(env: Environment, ops: Sequence[DataType]) -> Transition:
+    return make_seq_transition(
+        env,
+        ensure_arity(1, None, ops, "begin"),
+        Unspecified()
+    )

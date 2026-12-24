@@ -29,7 +29,6 @@ class Number(SelfEvaluating):
         return cls(Fraction(integer) if exact else float(integer))
 
     def textualize(self, radix):
-        # TODO inf and nan
         assert radix in (2, 8, 10, 16)
         if radix != 10 and not self.is_exact():
             raise InvalidValue(f"inexact number cannot convert to string in radix {radix}")

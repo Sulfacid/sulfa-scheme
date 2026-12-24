@@ -20,12 +20,17 @@ class KontFrame:
 
 
 class OperatorFrame(KontFrame):
-    def __init__(self, env: Environment, operands: tuple[DataType, ...]):
+    def __init__(self, env: Environment, operands: tuple[DataType, ...], *, kind = "invoke"):
         self.env = env
         self.operands = operands
+        self.kind = kind
 
     def resume(self, value):
-        return Transition(InvokeCtrl(self.env, value, self.operands), ())
+        assert self.kind in ("invoke", "apply")
+        if self.kind == "invoke":
+            return Transition(InvokeCtrl(self.env, value, self.operands), ())
+        else:
+            return Transition(ApplyCtrl(self.env, value, self.operands), ())
 
 
 class OperandsFrame(KontFrame):
@@ -51,7 +56,8 @@ class SeqFrame(KontFrame):
         self.seq = seq
 
     def resume(self, value):
-        assert self.seq
+        if not self.seq:
+            return Transition.value(value)
         nxt, rst = self.seq[0], self.seq[1:]
         return Transition(
             EvalCtrl(self.env, nxt), 
@@ -112,10 +118,14 @@ class Transition:
     control: Control
     kontframes: tuple[KontFrame, ...]
 
+    @classmethod
+    def value(cls, val: DataType):
+        return Transition(ValueCtrl(val), ())
+
 def make_seq_transition(env: Environment, seq: Sequence[DataType], empty_val: DataType) -> Transition:
     if seq:
         return Transition(EvalCtrl(env, seq[0]), (SeqFrame(env, tuple(seq[1:])), ))
-    return Transition(ValueCtrl(empty_val), ())
+    return Transition.value(empty_val)
 
 def cek_machine(control: Control) -> DataType:
     kont: list[KontFrame] = []

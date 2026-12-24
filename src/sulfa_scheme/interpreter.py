@@ -1,5 +1,5 @@
 from .environment import Environment
-from .datatypes import DataType, Unspecified
+from .datatypes import DataType
 from .datatypes.io import InputPort, OutputPort
 from .builtins import BUILTIN_CATALOG
 from .builtins import load_builtins, builtin_proc, bind_builtin
