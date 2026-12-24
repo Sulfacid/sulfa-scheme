@@ -78,7 +78,7 @@ class _MacroExpandFrame(KontFrame):
         self.env = env
 
     def resume(self, value):
-        return Transition(EvalCtrl(self.env, value), ())
+        return Transition.eval(self.env, value)
 
 
 class Macro(Applicable):

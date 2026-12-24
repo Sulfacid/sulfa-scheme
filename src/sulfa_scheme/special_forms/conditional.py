@@ -18,9 +18,9 @@ class _IfFrame(KontFrame):
 
     def resume(self, value):
         if Boolean.predicate(value):
-            return Transition(EvalCtrl(self.env, self.if_branch), ())
+            return Transition.eval(self.env, self.if_branch)
         else:
-            return Transition(EvalCtrl(self.env, self.else_branch), ())
+            return Transition.eval(self.env, self.else_branch)
 
 @special_form("if")
 def _sf_if(env: Environment, ops: Sequence[DataType]) -> Transition:

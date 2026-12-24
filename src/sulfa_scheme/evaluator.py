@@ -122,6 +122,10 @@ class Transition:
     def value(cls, val: DataType):
         return Transition(ValueCtrl(val), ())
 
+    @classmethod
+    def eval(cls, env: Environment, expr: DataType):
+        return Transition(EvalCtrl(env, expr), ())
+
 def make_seq_transition(env: Environment, seq: Sequence[DataType], empty_val: DataType) -> Transition:
     if seq:
         return Transition(EvalCtrl(env, seq[0]), (SeqFrame(env, tuple(seq[1:])), ))

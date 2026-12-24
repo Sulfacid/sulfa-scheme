@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator import Transition, ApplyCtrl, EvalCtrl, KontFrame
+from ..evaluator import Transition, ApplyCtrl, KontFrame
 from ..datatypes.boolean import Boolean
 from ..datatypes.applicable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
@@ -30,7 +30,7 @@ def _builtin_apply(env, *ops) -> Transition:
 
 @builtin_proc("eval", 1, 1, returns_transition=True)
 def _builtin_eval(env, op) -> Transition:
-    return Transition(EvalCtrl(env, op), ())
+    return Transition.eval(env, op)
 
 
 class _IterFrame(KontFrame):
