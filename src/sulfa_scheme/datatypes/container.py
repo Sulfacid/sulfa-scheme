@@ -37,11 +37,9 @@ class Pair(DataType):
         return res
 
     def evaluate(self, env):
-        ensure_list(self, nullable=True)
-        assert isinstance(self.snd, (Nil, Pair))
         return Transition(
             ResolveOpCtrl(env, self.fst, source=self), 
-            (OperatorFrame(env, tuple(list_to_python_list(self.snd))), )
+            (OperatorFrame(env, self.snd), )
         )
 
     @staticmethod

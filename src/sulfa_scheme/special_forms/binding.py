@@ -71,7 +71,7 @@ def _sf_let(env: Environment, ops: Sequence[DataType]) -> Transition:
             new_env,
         )
         new_env.bind_value(var, proc)
-        return Transition(InvokeCtrl(env, proc, tuple(args_unevaluated)), ())
+        return Transition(InvokeCtrl(env, proc, make_list(args_unevaluated)), ())
     frm = _LetFrame(env, None, (), tuple((p.name, a) for p, a in zip(params, args_unevaluated)), body)
     return frm.next(())
 

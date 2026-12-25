@@ -8,6 +8,9 @@ from typing import Sequence
 class DataType:
     TYPENAME: str = ""
 
+    def __repr__(self):
+        return f"<{self.TYPENAME or 'unknown'} {self.render()}>"
+
     def render(self) -> str:
         raise NotImplementedError
 
@@ -35,7 +38,7 @@ class DataType:
     def _do_equal(self, other: DataType, seen: set[tuple[int, int]]) -> bool:
         return self is other
 
-    def invoke(self, env: Environment, operands: Sequence[DataType]) -> Transition:
+    def invoke(self, env: Environment, operands: DataType) -> Transition:
         raise NotCallable(self)
 
     def apply(self, env: Environment, arguments: Sequence[DataType]) -> Transition:

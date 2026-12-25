@@ -2,7 +2,7 @@ from __future__ import annotations
 from . import DataType, SelfEvaluating, Unspecified
 from ..evaluator.core import make_seq_transition, Transition, Control, EvalCtrl, KontFrame, ApplyCtrl, OperandsFrame, WindTravelCtrl
 from .text import Symbol
-from .container import Pair, Nil, make_list, list_to_python_list
+from .container import Pair, Nil, make_list, list_to_python_list, ensure_list
 from ..environment import Environment
 from ..exception import InvalidForm, ArityError
 from .. import winds
@@ -58,8 +58,9 @@ class Procedure(Invokable):
     TYPENAME = "procedure"
 
     def invoke(self, env, operands):
-        if operands:
-            return Transition(EvalCtrl(env, operands[0]), (OperandsFrame(env, self, (), tuple(operands[1:])), ))
+        operands_lst = list_to_python_list(ensure_list(operands, nullable=True))
+        if operands_lst:
+            return Transition(EvalCtrl(env, operands_lst[0]), (OperandsFrame(env, self, (), tuple(operands_lst[1:])), ))
         return Transition(ApplyCtrl(env, self, ()), ())
 
     def eqv_key(self):
@@ -108,7 +109,7 @@ class Macro(Invokable):
     TYPENAME = "macro"
 
     def invoke(self, env, operands):
-        return Transition(ApplyCtrl(env, self, operands), ())
+        return Transition(ApplyCtrl(env, self, tuple(list_to_python_list(ensure_list(operands, nullable=True)))), ())
 
     def apply(self, env, arguments):
         transition = super().apply(env, arguments)
@@ -160,18 +161,3 @@ class Continuation(Procedure):
 
     def render(self):
         return "#<continuation>"
-
-
-class SyntaxRule:
-    def __init__(self, pattern, template):
-        pass
-
-    def match(self):
-        pass
-
-
-class SyntaxTransformer(Invokable):
-    TYPENAME = "syntax-transformer"
-
-    def __init__(self, env, literals, rules):
-        pass

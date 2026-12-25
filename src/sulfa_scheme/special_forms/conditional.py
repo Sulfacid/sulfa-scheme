@@ -4,7 +4,7 @@ from ..datatypes import DataType, Unspecified, eqv_key
 from ..datatypes.boolean import Boolean
 from ..datatypes.container import ensure_list, list_to_python_list, Pair
 from ..exception import InvalidForm
-from ..evaluator.core import Transition, ValueCtrl, EvalCtrl, KontFrame, OperatorFrame, make_seq_transition
+from ..evaluator.core import Transition, ValueCtrl, EvalCtrl, ApplyCtrl, KontFrame, OperatorFrame, make_seq_transition
 
 
 from typing import Sequence, cast
@@ -29,6 +29,14 @@ def _sf_if(env: Environment, ops: Sequence[DataType]) -> Transition:
         EvalCtrl(env, ops[0]),
         (_IfFrame(env, ops[1], ops[2] if ops[2:] else Unspecified()), )
     )
+
+class _CondAcceptFrame(KontFrame):
+    def __init__(self, env, test: DataType):
+        self.env = env
+        self.test = test
+
+    def resume(self, value):
+        return Transition(ApplyCtrl(self.env, value, (self.test, )), ())
 
 class _CondFrame(KontFrame):
     def __init__(self, env, clause: dict, pending: list[dict]):
@@ -60,7 +68,7 @@ class _CondFrame(KontFrame):
                 if is_aux_keyword(self.env, executes[0], "=>"):
                     return Transition(
                         EvalCtrl(self.env, executes[1]),
-                        (OperatorFrame(self.env, (value,), kind="apply"), )
+                        (_CondAcceptFrame(self.env, value), )
                     )
             return make_seq_transition(self.env, executes, value)
         else:

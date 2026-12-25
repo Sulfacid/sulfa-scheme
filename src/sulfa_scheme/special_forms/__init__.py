@@ -1,6 +1,7 @@
 from ..environment import Environment
 from ..datatypes import DataType
 from ..datatypes.text import Symbol
+from ..datatypes.container import list_to_python_list, ensure_list
 from ..datatypes.invokable import Invokable
 from ..exception import ArityError
 
@@ -23,7 +24,7 @@ class _SpecialForm(Invokable):
         self.fn = fn
 
     def invoke(self, env, operands):
-        return self.fn(env, operands)
+        return self.fn(env, list_to_python_list(ensure_list(operands, nullable=True)))
 
     def evaluate(self, env):
         assert False

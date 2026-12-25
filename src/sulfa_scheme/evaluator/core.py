@@ -28,17 +28,12 @@ class KontFrame:
 
 
 class OperatorFrame(KontFrame):
-    def __init__(self, env: Environment, operands: tuple[DataType, ...], *, kind = "invoke"):
+    def __init__(self, env: Environment, operands: DataType):
         self.env = env
         self.operands = operands
-        self.kind = kind
 
     def resume(self, value):
-        assert self.kind in ("invoke", "apply")
-        if self.kind == "invoke":
-            return Transition(InvokeCtrl(self.env, value, self.operands), ())
-        else:
-            return Transition(ApplyCtrl(self.env, value, self.operands), ())
+        return Transition(InvokeCtrl(self.env, value, self.operands), ())
 
 
 class OperandsFrame(KontFrame):
@@ -177,7 +172,7 @@ class ResolveOpCtrl(Control):
 
 
 class InvokeCtrl(Control):
-    def __init__(self, env: Environment, operator: DataType, operands: tuple[DataType, ...]):
+    def __init__(self, env: Environment, operator: DataType, operands: DataType):
         self.env = env
         self.operator = operator
         self.operands = operands
