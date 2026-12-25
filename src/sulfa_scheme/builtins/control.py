@@ -2,7 +2,7 @@ from . import builtin_proc
 from ..datatypes import DataType, Unspecified
 from ..evaluator.core import Transition, ApplyCtrl, KontFrame, CallCCCtrl, ValueCtrl, start_dynamic_wind
 from ..datatypes.boolean import Boolean
-from ..datatypes.applicable import Procedure
+from ..datatypes.invokable import Procedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
 from ..datatypes.promise import Promise
 from ..exception import InvalidValue

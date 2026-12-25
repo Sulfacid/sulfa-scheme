@@ -1,6 +1,6 @@
 from __future__ import annotations
 from . import DataType, SelfEvaluating, Unspecified
-from .applicable import NativeProcedure
+from .invokable import NativeProcedure
 from ..evaluator.core import KontFrame, Transition, EvalCtrl, Control, start_dynamic_wind
 from ..exception import TypeMismatch, InvalidValue
 from ..environment import Environment

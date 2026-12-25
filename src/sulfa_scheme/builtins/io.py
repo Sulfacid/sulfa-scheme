@@ -1,6 +1,6 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..datatypes.applicable import NativeProcedure
+from ..datatypes.invokable import NativeProcedure
 from ..evaluator.core import make_seq_transition, Transition, ApplyCtrl, start_dynamic_wind
 from ..datatypes.boolean import Boolean
 from ..datatypes.io import InputPort, OutputPort, EofObject

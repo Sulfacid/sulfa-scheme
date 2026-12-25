@@ -1,5 +1,5 @@
 from ..datatypes import DataType
-from ..datatypes.applicable import NativeProcedure
+from ..datatypes.invokable import NativeProcedure
 from ..environment import Environment
 
 

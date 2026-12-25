@@ -7,7 +7,7 @@ from ..exception import InvalidForm, ArityError
 from ..winds import Wind
 
 
-class Applicable(SelfEvaluating):
+class Invokable(SelfEvaluating):
     def __init__(self, parameters: Pair | Nil | Symbol, body: Pair, parent_env: Environment):
         self.parameters: list[str] = []
         self.param_rest: str | None = None
@@ -51,7 +51,7 @@ class Applicable(SelfEvaluating):
         return make_seq_transition(new_env, list_to_python_list(self.body), Unspecified())
 
 
-class Procedure(Applicable):
+class Procedure(Invokable):
     TYPENAME = "procedure"
 
     def invoke(self, env, operands):
@@ -101,7 +101,7 @@ class _MacroExpandFrame(KontFrame):
         return Transition.eval(self.env, value)
 
 
-class Macro(Applicable):
+class Macro(Invokable):
     TYPENAME = "macro"
 
     def invoke(self, env, operands):
@@ -119,6 +119,8 @@ class Macro(Applicable):
 
 
 class Continuation(Procedure):
+    TYPENAME = "continuation"
+
     def __init__(self, frames: tuple[KontFrame, ...], trace: tuple, winds: tuple[Wind, ...]):
         self.frames = frames
         self.trace = trace

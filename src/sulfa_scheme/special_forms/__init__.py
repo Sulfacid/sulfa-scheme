@@ -1,7 +1,7 @@
 from ..environment import Environment
 from ..datatypes import DataType
 from ..datatypes.text import Symbol
-from ..datatypes.applicable import Applicable
+from ..datatypes.invokable import Invokable
 from ..exception import ArityError
 
 
@@ -17,7 +17,7 @@ def load_special_forms(bind_to_env: Environment):
         bind_to_env.bind_syntax(k, v)
 
 
-class _SpecialForm(Applicable):
+class _SpecialForm(Invokable):
     def __init__(self, name: str, fn):
         self.name = name
         self.fn = fn

@@ -3,7 +3,7 @@ from ..evaluator.core import KontFrame, Transition, ValueCtrl, EvalCtrl
 from ..datatypes import DataType, Unspecified
 from ..datatypes.container import Pair, Nil, make_list
 from ..datatypes.text import Symbol
-from ..datatypes.applicable import LambdaProcedure, Macro
+from ..datatypes.invokable import LambdaProcedure, Macro
 from ..environment import Environment
 from ..exception import InvalidForm, UnknownIdentifier
 

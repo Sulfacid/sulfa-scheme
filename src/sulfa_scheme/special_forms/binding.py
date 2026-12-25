@@ -1,7 +1,7 @@
 from . import special_form, ensure_arity
 from ..datatypes import DataType, Unspecified
 from ..datatypes.text import Symbol
-from ..datatypes.applicable import LambdaProcedure
+from ..datatypes.invokable import LambdaProcedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Pair
 from ..environment import Environment
 from ..evaluator.core import Transition, KontFrame, make_seq_transition, EvalCtrl, InvokeCtrl

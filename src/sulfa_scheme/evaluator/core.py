@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 if TYPE_CHECKING:
     from ..datatypes import DataType
-    from ..datatypes.applicable import Continuation
+    from ..datatypes.invokable import Continuation
 
 
 class KontFrame:

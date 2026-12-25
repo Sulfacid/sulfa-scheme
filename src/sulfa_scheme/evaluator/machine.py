@@ -3,7 +3,7 @@ from .core import (
     KontFrame, Control, Transition, ValueCtrl, ApplyCtrl, JumpCtrl, CallCCCtrl,
     ResolveOpCtrl, WindTravelCtrl, WindUnwindCtrl,
 )
-from ..datatypes.applicable import Continuation
+from ..datatypes.invokable import Continuation
 from .. import trace, winds
 from ..exception import InvalidValue
 
