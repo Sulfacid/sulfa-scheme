@@ -22,7 +22,7 @@ class _ForceEvalCtrl(Control):
     def __init__(self, promise: Promise):
         self.promise = promise
 
-    def execute(self):
+    def execute(self, machine):
         return Transition(
             EvalCtrl(self.promise.env, self.promise.expr),
             (_ForceFrame(self.promise), ),

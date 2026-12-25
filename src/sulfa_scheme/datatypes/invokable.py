@@ -1,37 +1,40 @@
-from . import SelfEvaluating, Unspecified
-from ..evaluator.core import make_seq_transition, Transition, EvalCtrl, KontFrame, ApplyCtrl, OperandsFrame, JumpCtrl
+from __future__ import annotations
+from . import DataType, SelfEvaluating, Unspecified
+from ..evaluator.core import make_seq_transition, Transition, Control, EvalCtrl, KontFrame, ApplyCtrl, OperandsFrame, WindTravelCtrl
 from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list
 from ..environment import Environment
 from ..exception import InvalidForm, ArityError
-from ..winds import Wind
+from .. import winds
 
 
 class Invokable(SelfEvaluating):
     def __init__(self, parameters: Pair | Nil | Symbol, body: Pair, parent_env: Environment):
         self.parameters: list[str] = []
         self.param_rest: str | None = None
-        if isinstance(parameters, Symbol):
-            self.param_rest = parameters.name
-        else:
-            cur = parameters
-            seen_name = set()
-            while not isinstance(cur, Nil):
-                symbol = Symbol.ensure_symbol(cur.fst)
-                if symbol.name in seen_name:
-                    raise InvalidForm("duplicate parameters")
-                seen_name.add(symbol.name)
-                self.parameters.append(symbol.name)
-
-                if not isinstance(cur.snd, (Nil, Pair)):
-                    rest_symbol = Symbol.ensure_symbol(cur.snd)
-                    if rest_symbol.name in seen_name:
-                        raise InvalidForm("duplicate parameters")
-                    self.param_rest = rest_symbol.name
-                    break
-                cur = cur.snd
         self.body: Pair = body
         self.parent_env: Environment = parent_env
+
+        if isinstance(parameters, Symbol):
+            self.param_rest = parameters.name
+            return
+
+        cur = parameters
+        seen_name = set()
+        while not isinstance(cur, Nil):
+            symbol = Symbol.ensure_symbol(cur.fst)
+            if symbol.name in seen_name:
+                raise InvalidForm("duplicate parameters")
+            seen_name.add(symbol.name)
+            self.parameters.append(symbol.name)
+
+            if not isinstance(cur.snd, (Nil, Pair)):
+                rest_symbol = Symbol.ensure_symbol(cur.snd)
+                if rest_symbol.name in seen_name:
+                    raise InvalidForm("duplicate parameters")
+                self.param_rest = rest_symbol.name
+                break
+            cur = cur.snd
 
     def invoke(self, env, operands):
         raise NotImplementedError
@@ -118,16 +121,57 @@ class Macro(Invokable):
         return "#<macro>"
 
 
+def _wind_travel(
+    current: tuple[winds.Wind, ...],
+    target: tuple[winds.Wind, ...],
+) -> tuple[tuple[winds.Wind, ...], tuple[winds.Wind, ...]]:
+    common = 0
+    limit = min(len(current), len(target))
+    while common < limit and current[common] is target[common]:
+        common += 1
+    return tuple(reversed(current[common:])), target[common:]
+
+
+class _JumpCtrl(Control):
+    def __init__(self, continuation: Continuation, values: tuple[DataType, ...]):
+        self.continuation = continuation
+        self.values = values
+
+    def execute(self, machine):
+        continuation = self.continuation
+        exits, enters = _wind_travel(winds.snapshot(), continuation.winds)
+        machine.clear_kont()
+        return Transition(
+            WindTravelCtrl(continuation, self.values, exits, enters),
+            (),
+        )
+
+
 class Continuation(Procedure):
     TYPENAME = "continuation"
 
-    def __init__(self, frames: tuple[KontFrame, ...], trace: tuple, winds: tuple[Wind, ...]):
+    def __init__(self, frames: tuple[KontFrame, ...], trace: tuple, winds: tuple[winds.Wind, ...]):
         self.frames = frames
         self.trace = trace
         self.winds = winds
 
     def apply(self, env, arguments):
-        return Transition(JumpCtrl(self, tuple(arguments)), ())
+        return Transition(_JumpCtrl(self, tuple(arguments)), ())
 
     def render(self):
         return "#<continuation>"
+
+
+class SyntaxRule:
+    def __init__(self, pattern, template):
+        pass
+
+    def match(self):
+        pass
+
+
+class SyntaxTransformer(Invokable):
+    TYPENAME = "syntax-transformer"
+
+    def __init__(self, env, literals, rules):
+        pass

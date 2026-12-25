@@ -1,12 +1,13 @@
 from . import builtin_proc
 from ..datatypes import DataType, Unspecified
-from ..evaluator.core import Transition, ApplyCtrl, KontFrame, CallCCCtrl, ValueCtrl, start_dynamic_wind
+from ..evaluator.core import Transition, Control, ApplyCtrl, KontFrame, start_dynamic_wind
 from ..datatypes.boolean import Boolean
-from ..datatypes.invokable import Procedure
+from ..datatypes.invokable import Procedure, Continuation
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
 from ..datatypes.promise import Promise
 from ..exception import InvalidValue
 from ..environment import Environment
+from .. import trace, winds
 
 
 import sys
@@ -96,9 +97,19 @@ def _builtin_force(env, promise) -> Transition:
     return Promise.ensure_promise(promise).force()
 
 
+class _CallCCCtrl(Control):
+    def __init__(self, env: Environment, proc: DataType):
+        self.env = env
+        self.proc = proc
+
+    def execute(self, machine):
+        continuation = Continuation(machine.snapshot_kont(), trace.snapshot(), winds.snapshot())
+        return Transition(ApplyCtrl(self.env, self.proc, (continuation, )), ())
+
+
 @builtin_proc("call-with-current-continuation", 1, 1, returns_transition=True, aliases=("call/cc", ))
 def _builtin_callcc(env, proc) -> Transition:
-    return Transition(CallCCCtrl(env, proc), ())
+    return Transition(_CallCCCtrl(env, proc), ())
 
 
 @builtin_proc("dynamic-wind", 3, 3, returns_transition=True)

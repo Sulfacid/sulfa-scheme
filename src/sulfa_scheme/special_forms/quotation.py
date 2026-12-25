@@ -20,7 +20,7 @@ class _QuasiCtrl(Control):
         self.expr = expr
         self.depth = depth
 
-    def execute(self):
+    def execute(self, machine):
         if isinstance(self.expr, Vector):
             lst = self.expr.to_python_list()
             assert all(e is not None for e in lst)

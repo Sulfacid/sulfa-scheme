@@ -11,6 +11,7 @@ from dataclasses import dataclass
 if TYPE_CHECKING:
     from ..datatypes import DataType
     from ..datatypes.invokable import Continuation
+    from .machine import Machine
 
 
 class KontFrame:
@@ -115,8 +116,32 @@ class WindAfterFrame(KontFrame):
         return Transition.values(self.result)
 
 
+class _ContinueFrame(KontFrame):
+    def __init__(self, control: Control):
+        self.control = control
+
+    def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
+        return Transition(self.control, ())
+
+
+class _EnterWindFrame(KontFrame):
+    def __init__(self, wind: winds.Wind, control: Control):
+        self.wind = wind
+        self.control = control
+
+    def resume(self, value):
+        return self.accept((value, ))
+
+    def accept(self, values):
+        winds.push(self.wind)
+        return Transition(self.control, ())
+
+
 class Control:
-    def execute(self) -> Transition:
+    def execute(self, machine: Machine) -> Transition | DataType:
         raise NotImplementedError
 
 
@@ -128,13 +153,16 @@ class ValueCtrl(Control):
     def one(cls, value: DataType):
         return cls((value,))
 
+    def execute(self, machine):
+        return machine.deliver(self.values)
+
 
 class EvalCtrl(Control):
     def __init__(self, env: Environment, expr: DataType):
         self.env = env
         self.expr = expr
 
-    def execute(self):
+    def execute(self, machine):
         return self.expr.evaluate(self.env)
 
 
@@ -144,7 +172,7 @@ class ResolveOpCtrl(Control):
         self.expr = expr
         self.source = source
 
-    def execute(self):
+    def execute(self, machine):
         return self.expr.resolve_operator(self.env)
 
 
@@ -154,7 +182,7 @@ class InvokeCtrl(Control):
         self.operator = operator
         self.operands = operands
 
-    def execute(self):
+    def execute(self, machine):
         return self.operator.invoke(self.env, self.operands)
 
 
@@ -164,14 +192,10 @@ class ApplyCtrl(Control):
         self.operator = operator
         self.arguments = arguments
     
-    def execute(self):
-        return self.operator.apply(self.env, self.arguments)
-
-
-class JumpCtrl(Control):
-    def __init__(self, continuation: Continuation, values: tuple[DataType, ...]):
-        self.continuation = continuation
-        self.values = values
+    def execute(self, machine):
+        transition = self.operator.apply(self.env, self.arguments)
+        machine.drop_trace_markers()
+        return transition
 
 
 class WindTravelCtrl(Control):
@@ -187,17 +211,47 @@ class WindTravelCtrl(Control):
         self.exits = exits
         self.enters = enters
 
+    def execute(self, machine):
+        if self.exits:
+            wind = self.exits[0]
+            assert winds.pop() is wind
+            next_control = WindTravelCtrl(
+                self.continuation, self.values,
+                self.exits[1:], self.enters,
+            )
+            return Transition(
+                ApplyCtrl(wind.env, wind.after, ()),
+                (_ContinueFrame(next_control), ),
+            )
+        if self.enters:
+            wind = self.enters[0]
+            next_control = WindTravelCtrl(
+                self.continuation, self.values,
+                (), self.enters[1:],
+            )
+            return Transition(
+                ApplyCtrl(wind.env, wind.before, ()),
+                (_EnterWindFrame(wind, next_control), ),
+            )
+        machine.restore_kont(self.continuation)
+        return Transition.values(self.values)
+
 
 class WindUnwindCtrl(Control):
     def __init__(self, error: Exception, exits: tuple[winds.Wind, ...]):
         self.error = error
         self.exits = exits
 
-
-class CallCCCtrl(Control):
-    def __init__(self, env: Environment, proc: DataType):
-        self.env = env
-        self.proc = proc
+    def execute(self, machine):
+        if self.exits:
+            wind = self.exits[0]
+            assert winds.pop() is wind
+            next_control = WindUnwindCtrl(self.error, self.exits[1:])
+            return Transition(
+                ApplyCtrl(wind.env, wind.after, ()),
+                (_ContinueFrame(next_control), ),
+            )
+        raise self.error
 
 
 @dataclass
