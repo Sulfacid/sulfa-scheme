@@ -118,6 +118,11 @@ class VectorNotEvaluable(EvalError):
         super().__init__(f"vector is not evaluable, use (quote {_render_value(val)})")
 
 
+class ReadOnlyEnvironment(EvalError):
+    def __init__(self):
+        super().__init__(f"this environment is read-only")
+
+
 class FileError(EvalError):
     def __init__(self, filename: str, msg: str):
         super().__init__(f"{msg}: {filename}")

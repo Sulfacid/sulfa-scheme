@@ -186,19 +186,14 @@ def _builtin_with_output_to_file(env, filename, thunk) -> Transition:
         NativeProcedure("with-output-to-file-after", after),
     )
 
-def _root_env(env: Environment) -> Environment:
-    while env.parent is not None:
-        env = env.parent
-    return env
-
 @builtin_proc("load", 1, 1, returns_transition=True)
-def _builtin_load(env, filename) -> Transition:
+def _builtin_load(env: Environment, filename) -> Transition:
     stream = FileInputStream(String.ensure_string(filename).content())
     try:
         exprs = read_all(stream)
     finally:
         stream.close()
-    target_env = _root_env(env)
+    target_env = env.scope_top()
     return make_seq_transition(
         target_env,
         tuple(exprs) + (Unspecified(),),

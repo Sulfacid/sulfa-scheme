@@ -81,6 +81,7 @@ def _sf_set(env: Environment, ops: Sequence[DataType]) -> Transition:
     bind_env = env.where(var.name)
     if bind_env is None:
         raise UnknownIdentifier(var.name)
+    bind_env.ensure_not_readonly()
     return Transition(
         EvalCtrl(env, ops[1]),
         (_DefineSetFrame(bind_env, var.name), )

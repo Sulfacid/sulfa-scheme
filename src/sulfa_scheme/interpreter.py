@@ -52,6 +52,7 @@ class Interpreter:
         """
         self.booted = False
 
+        self.base_env = None
         self.global_env = None
 
         self._builtin_table = {}
@@ -108,10 +109,13 @@ class Interpreter:
         """Initialize the global environment and install builtins/special forms.
         """
         self._ensure_not_booted()
-        env = Environment(None)
-        load_builtins(env, table=self._builtin_table)
-        load_special_forms(env)
-        self.global_env = env
+        base = Environment(None)
+        load_builtins(base, table=self._builtin_table)
+        load_special_forms(base)
+        base.freeze()
+        file_env = Environment(base, is_scope_top=True)
+        self.base_env = base
+        self.global_env = file_env
         self.booted = True
 
     def read(self, source: str) -> list[DataType]:
