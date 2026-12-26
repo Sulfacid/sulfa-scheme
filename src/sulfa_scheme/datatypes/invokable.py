@@ -3,36 +3,38 @@ from . import DataType, SelfEvaluating, Unspecified
 from ..evaluator.core import make_seq_transition, Transition, Control, EvalCtrl, KontFrame, ApplyCtrl, OperandsFrame, WindTravelCtrl
 from .text import Symbol
 from .container import Pair, Nil, make_list, list_to_python_list, ensure_list
-from ..environment import Environment
+from ..environment import Environment, IdentifierKey
 from ..exception import InvalidForm, ArityError
 from .. import winds
 
 
 class Invokable(SelfEvaluating):
     def __init__(self, parameters: Pair | Nil | Symbol, body: Pair, parent_env: Environment):
-        self.parameters: list[str] = []
-        self.param_rest: str | None = None
+        self.parameters: list[IdentifierKey] = []
+        self.param_rest: IdentifierKey | None = None
         self.body: Pair = body
         self.parent_env: Environment = parent_env
 
         if isinstance(parameters, Symbol):
-            self.param_rest = parameters.name
+            self.param_rest = parameters.idkey()
             return
 
         cur = parameters
-        seen_name = set()
+        seen_key = set()
         while not isinstance(cur, Nil):
             symbol = Symbol.ensure_symbol(cur.fst)
-            if symbol.name in seen_name:
+            key = symbol.idkey()
+            if key in seen_key:
                 raise InvalidForm("duplicate parameters")
-            seen_name.add(symbol.name)
-            self.parameters.append(symbol.name)
+            seen_key.add(key)
+            self.parameters.append(key)
 
             if not isinstance(cur.snd, (Nil, Pair)):
                 rest_symbol = Symbol.ensure_symbol(cur.snd)
-                if rest_symbol.name in seen_name:
+                rest_key = rest_symbol.idkey()
+                if rest_key in seen_key:
                     raise InvalidForm("duplicate parameters")
-                self.param_rest = rest_symbol.name
+                self.param_rest = rest_key
                 break
             cur = cur.snd
 
@@ -70,11 +72,11 @@ class Procedure(Invokable):
 class LambdaProcedure(Procedure):
     def render(self):
         if self.parameters and self.param_rest:
-            params = f"({' '.join(self.parameters)} . {self.param_rest})"
+            params = f"({' '.join(p.name for p in self.parameters)} . {self.param_rest.name})"
         elif self.param_rest:
-            params = self.param_rest
+            params = self.param_rest.name
         else:
-            params = f"({' '.join(self.parameters)})"
+            params = f"({' '.join(p.name for p in self.parameters)})"
         return f"#<lambda {params}>"
 
 

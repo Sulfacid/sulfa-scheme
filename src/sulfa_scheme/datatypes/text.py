@@ -2,6 +2,7 @@ from __future__ import annotations
 from . import DataType, SelfEvaluating
 from ..exception import TypeMismatch, AccessToUninitialized, Immutable, UnknownIdentifier, InvalidValue
 from ..evaluator.core import Transition
+from ..environment import IdentifierKey
 
 
 from typing import cast
@@ -10,20 +11,21 @@ from typing import cast
 class Symbol(DataType):
     TYPENAME = "symbol"
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, *, tags: frozenset[int] = frozenset()):
         self.name: str = name
+        self.tags = tags
 
     def render(self):
         return self.name
 
     def evaluate(self, env):
-        b = env.lookup(self.name)
+        b = env.lookup(self.idkey())
         if b is None or b.kind != "value":
             raise UnknownIdentifier(self.name)
         return Transition.one_value(cast(DataType, b.value))
 
     def resolve_operator(self, env):
-        b = env.lookup(self.name)
+        b = env.lookup(self.idkey())
         if b is None:
             raise UnknownIdentifier(self.name)
         return Transition.one_value(cast(DataType, b.value))
@@ -36,6 +38,9 @@ class Symbol(DataType):
 
     def eq_key(self) -> tuple:
         return ("symbol", self.name)
+
+    def idkey(self) -> IdentifierKey:
+        return IdentifierKey(self.name, self.tags)
 
     @staticmethod
     def ensure_symbol(val: DataType) -> Symbol:

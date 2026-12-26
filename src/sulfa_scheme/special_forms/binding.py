@@ -3,7 +3,8 @@ from ..datatypes import DataType, Unspecified
 from ..datatypes.text import Symbol
 from ..datatypes.invokable import LambdaProcedure
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Pair
-from ..environment import Environment
+from ..datatypes.convert import add_tags
+from ..environment import Environment, IdentifierKey, TAG_GEN
 from ..evaluator.core import Transition, KontFrame, make_seq_transition, EvalCtrl, InvokeCtrl
 from ..exception import InvalidForm
 
@@ -12,18 +13,18 @@ from typing import Sequence, cast
 
 
 class _LetFrame(KontFrame):
-    def __init__(self, env: Environment, name: str | None,
-                 done: tuple[tuple[str, DataType], ...], pending: tuple[tuple[str, DataType], ...], 
+    def __init__(self, env: Environment, key: IdentifierKey | None,
+                 done: tuple[tuple[IdentifierKey, DataType], ...], pending: tuple[tuple[IdentifierKey, DataType], ...], 
                  body: Sequence[DataType]):
         self.env = env
-        self.name = name
+        self.key = key
         self.done = done
         self.pending = pending
         self.body = body
 
     def resume(self, value):
-        assert self.name is not None
-        done = self.done + ((self.name, value), )
+        assert self.key is not None
+        done = self.done + ((self.key, value), )
         return self.next(done)
 
     def next(self, done):
@@ -42,14 +43,15 @@ class _LetFrame(KontFrame):
 def _sf_let(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "let")
     if isinstance(ops[0], Symbol):
-        var = ops[0].name
+        var = ops[0]
         ensure_arity(3, None, ops, "let")
         bindings = list_to_python_list(ensure_list(ops[1], nullable=True))
-        body = ops[2:]
+        body = list(ops[2:])
     else:
         var = None
         bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
-        body = ops[1:]
+        body = list(ops[1:])
+    tag = frozenset((TAG_GEN.fresh(),))
     seen_name = set()
     params = []
     args_unevaluated = []
@@ -61,8 +63,9 @@ def _sf_let(env: Environment, ops: Sequence[DataType]) -> Transition:
         if symbol.name in seen_name:
             raise InvalidForm("duplicate binding")
         seen_name.add(symbol.name)
-        params.append(symbol)
+        params.append(add_tags(symbol, tag))
         args_unevaluated.append(binding[1])
+    body = [add_tags(b, tag) for b in body]
     if var is not None:
         new_env = Environment(env)
         proc = LambdaProcedure(
@@ -70,16 +73,18 @@ def _sf_let(env: Environment, ops: Sequence[DataType]) -> Transition:
             cast(Pair, make_list(body)),
             new_env,
         )
-        new_env.bind_value(var, proc)
+        tagged_symbol = add_tags(var, tag)
+        assert isinstance(tagged_symbol, Symbol)
+        new_env.bind_value(tagged_symbol.idkey(), proc)
         return Transition(InvokeCtrl(env, proc, make_list(args_unevaluated)), ())
-    frm = _LetFrame(env, None, (), tuple((p.name, a) for p, a in zip(params, args_unevaluated)), body)
+    frm = _LetFrame(env, None, (), tuple((p.idkey(), a) for p, a in zip(params, args_unevaluated)), body)
     return frm.next(())
 
 
 class _LetStarFrame(KontFrame):
-    def __init__(self, env: Environment, name: str | None, pending: tuple[tuple[str, DataType], ...], body: Sequence[DataType]):
+    def __init__(self, env: Environment, key: IdentifierKey | None, pending: tuple[tuple[IdentifierKey, DataType], ...], body: Sequence[DataType]):
         self.env = env
-        self.name = name
+        self.key = key
         self.pending = pending
         self.body = body
 
@@ -92,9 +97,9 @@ class _LetStarFrame(KontFrame):
         return make_seq_transition(self.env, self.body, Unspecified())
 
     def resume(self, value):
-        assert self.name is not None
+        assert self.key is not None
         bound_env = Environment(self.env)
-        bound_env.bind_value(self.name, value)
+        bound_env.bind_value(self.key, value)
         return _LetStarFrame(bound_env, None, self.pending, self.body).next()
 
 
@@ -102,18 +107,24 @@ class _LetStarFrame(KontFrame):
 def _sf_letS(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "let*")
     bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
-    body = ops[1:]
+    body = list(ops[1:])
 
     if not bindings:
         return make_seq_transition(Environment(env), body, Unspecified())
 
     pending = []
+    accum_tags = frozenset()
     for binding_raw in bindings:
         binding = list_to_python_list(ensure_list(binding_raw, nullable=True))
         if len(binding) != 2:
             raise InvalidForm("binding must have a length of 2")
         symbol = Symbol.ensure_symbol(binding[0])
-        pending.append((symbol.name, binding[1]))
+        init = add_tags(binding[1], accum_tags)
+        accum_tags = accum_tags | {TAG_GEN.fresh()}
+        tagged_symbol = add_tags(symbol, accum_tags)
+        assert isinstance(tagged_symbol, Symbol)
+        pending.append((tagged_symbol.idkey(), init))
+    body = [add_tags(b, accum_tags) for b in body]
     frm = _LetStarFrame(env, None, tuple(pending), body)
     return frm.next()
 
@@ -139,38 +150,37 @@ class _Uninitialized(DataType):
 
 
 class _UninitGuardEnv(Environment):
-    def lookup(self, name: str):
-        b = super().lookup(name)
+    def lookup(self, key: IdentifierKey):
+        b = super().lookup(key)
         if b is not None and b.kind == "value" and isinstance(b.value, _Uninitialized):
             raise InvalidForm("binding with an uninitialized variable")
         return b
 
-    def where(self, name: str):
-        b = self.table.get(name)
-        if b is not None:
-            if b.kind != "value":
-                return None
-            if isinstance(b.value, _Uninitialized):
-                raise InvalidForm("binding with an uninitialized variable")
-            return self
-        if self.parent is not None:
-            return self.parent.where(name)
-        return None
+    def where(self, key: IdentifierKey):
+        found = self.find_binding(key)
+        if found is None:
+            return None
+        env, _, b = found
+        if b.kind != "value":
+            return None
+        if isinstance(b.value, _Uninitialized):
+            raise InvalidForm("binding with an uninitialized variable")
+        return env
 
 
 class _LetRecFrame(KontFrame):
-    def __init__(self, bound_env: Environment, name: str | None,
-                 done: tuple[tuple[str, DataType], ...], pending: tuple[tuple[str, DataType], ...], 
+    def __init__(self, bound_env: Environment, key: IdentifierKey | None,
+                 done: tuple[tuple[IdentifierKey, DataType], ...], pending: tuple[tuple[IdentifierKey, DataType], ...], 
                  body: Sequence[DataType]):
         self.bound_env = bound_env
-        self.name = name
+        self.key = key
         self.done = done
         self.pending = pending
         self.body = body
 
     def resume(self, value):
-        assert self.name is not None
-        done = self.done + ((self.name, value), )
+        assert self.key is not None
+        done = self.done + ((self.key, value), )
         return self.next(done)
 
     def next(self, done):
@@ -187,7 +197,8 @@ class _LetRecFrame(KontFrame):
 @special_form("letrec")
 def _sf_letrec(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "letrec")
-    body = ops[1:]
+    tag = frozenset((TAG_GEN.fresh(),))
+    body = [add_tags(b, tag) for b in ops[1:]]
     new_env = _UninitGuardEnv(env)
     seen_name = set()
     bindings = []
@@ -195,12 +206,12 @@ def _sf_letrec(env: Environment, ops: Sequence[DataType]) -> Transition:
         b_lst = list_to_python_list(ensure_list(b, nullable=True))
         if len(b_lst) != 2:
             raise InvalidForm("binding must have a length of 2")
-        bindings.append((Symbol.ensure_symbol(b_lst[0]).name, b_lst[1]))
-    for binding in bindings:
-        name = binding[0]
-        if name in seen_name:
+        symbol = Symbol.ensure_symbol(b_lst[0])
+        bindings.append((add_tags(symbol, tag), add_tags(b_lst[1], tag)))
+    for symbol, _ in bindings:
+        if symbol.name in seen_name:
             raise InvalidForm("duplicate binding") 
-        seen_name.add(name)
-        new_env.bind_value(name, _Uninitialized())
-    frm = _LetRecFrame(new_env, None, (), tuple(bindings), body)
+        seen_name.add(symbol.name)
+        new_env.bind_value(symbol.idkey(), _Uninitialized())
+    frm = _LetRecFrame(new_env, None, (), tuple((symbol.idkey(), init) for symbol, init in bindings), body)
     return frm.next(())

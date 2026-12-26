@@ -2,6 +2,7 @@ from . import special_form, ensure_arity, is_aux_keyword
 from ..environment import Environment
 from ..datatypes import DataType
 from ..datatypes.container import Pair, Vector, ensure_list, list_to_python_list, make_list
+from ..datatypes.convert import strip_tags
 from ..evaluator.core import Transition, KontFrame, Control, EvalCtrl
 
 
@@ -11,7 +12,7 @@ from typing import Sequence, cast
 @special_form("quote")
 def _sf_quote(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(1, 1, ops, "quote")
-    return Transition.one_value(ops[0])
+    return Transition.one_value(strip_tags(ops[0]))
 
 
 class _QuasiCtrl(Control):
@@ -27,7 +28,7 @@ class _QuasiCtrl(Control):
             frm = _QuasiVectorFrame(self.env, (), tuple(cast(list[DataType], lst)), self.depth)
             return frm.next(())
         if not isinstance(self.expr, Pair):
-            return Transition.one_value(self.expr)
+            return Transition.one_value(strip_tags(self.expr))
 
         if is_aux_keyword(self.env, self.expr.fst, "quasiquote"):
             lst = list_to_python_list(ensure_list(self.expr, nullable=True))
@@ -74,7 +75,7 @@ class _QuasiNestFrame(KontFrame):
         self.fst = fst
 
     def resume(self, value):
-        return Transition.one_value(make_list([self.fst, value], immutable=True))
+        return Transition.one_value(make_list([strip_tags(self.fst), value], immutable=True))
 
 
 class _QuasiSplicingFrame(KontFrame):

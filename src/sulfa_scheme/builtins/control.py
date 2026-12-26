@@ -5,6 +5,7 @@ from ..datatypes.boolean import Boolean
 from ..datatypes.invokable import Procedure, Continuation
 from ..datatypes.container import list_to_python_list, ensure_list, make_list, Nil
 from ..datatypes.promise import Promise
+from ..datatypes.convert import add_tags
 from ..exception import InvalidValue
 from ..environment import Environment
 from .. import trace, winds
@@ -31,7 +32,7 @@ def _builtin_apply(env, *ops) -> Transition:
 
 @builtin_proc("eval", 1, 1, returns_transition=True)
 def _builtin_eval(env, op) -> Transition:
-    return Transition.eval(env, op)
+    return Transition.eval(env, add_tags(op, env.ambient_tags()))
 
 
 class _MapFrame(KontFrame):

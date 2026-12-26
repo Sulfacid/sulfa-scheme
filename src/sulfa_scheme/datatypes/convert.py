@@ -83,3 +83,32 @@ def string2symbol(src: String) -> Symbol:
 
 def symbol2string(src: Symbol) -> String:
     return String.literal(src.name)
+
+
+def add_tags(datum: DataType, tags: frozenset[int]) -> DataType:
+    if isinstance(datum, Symbol):
+        if not tags:
+            return datum
+        return Symbol(datum.name, tags=datum.tags | tags)
+    if isinstance(datum, Pair):
+        return Pair(add_tags(datum.fst, tags), add_tags(datum.snd, tags), immutable=True)
+    if isinstance(datum, Vector):
+        stored = datum.to_python_list()
+        if any(e is None for e in stored):
+            return datum
+        return Vector.literal([add_tags(cast(DataType, e), tags) for e in stored])
+    return datum
+
+
+def strip_tags(datum: DataType) -> DataType:
+    if isinstance(datum, Symbol):
+        return datum if not datum.tags else Symbol(datum.name)
+    if isinstance(datum, Pair):
+        return Pair(strip_tags(datum.fst), strip_tags(datum.snd), immutable=True)
+    if isinstance(datum, Vector):
+        stored = datum.to_python_list()
+        if any(e is None for e in stored):
+            return datum
+        return Vector.literal([strip_tags(cast(DataType, e)) for e in stored])
+    return datum
+

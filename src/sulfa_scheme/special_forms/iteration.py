@@ -2,8 +2,9 @@ from . import special_form, ensure_arity
 from ..datatypes import DataType, Unspecified
 from ..datatypes.container import list_to_python_list, ensure_list
 from ..datatypes.text import Symbol
+from ..datatypes.convert import add_tags
 from ..datatypes.boolean import Boolean
-from ..environment import Environment
+from ..environment import Environment, IdentifierKey, TAG_GEN
 from ..evaluator.core import Transition, KontFrame, EvalCtrl, make_seq_transition
 from ..exception import InvalidForm
 
@@ -11,14 +12,14 @@ from ..exception import InvalidForm
 from typing import Sequence, cast
 
 
-_NIS = tuple[str, DataType, DataType | None]
-_NS = tuple[str, DataType | None]
+_NIS = tuple[IdentifierKey, DataType, DataType | None]
+_NS = tuple[IdentifierKey, DataType | None]
 
 
 class _DoInitFrame(KontFrame):
-    def __init__(self, env: Environment, cur_name: str | None, cur_step: DataType | None, done: tuple[_NIS, ...], pending: tuple[_NIS, ...], 
+    def __init__(self, env: Environment, cur_key: IdentifierKey | None, cur_step: DataType | None, done: tuple[_NIS, ...], pending: tuple[_NIS, ...], 
                  test: DataType, loopbody: Sequence[DataType], tails: Sequence[DataType]):
-        self.cur_name = cur_name
+        self.cur_key = cur_key
         self.cur_step = cur_step
         self.env = env
         self.done = done
@@ -28,8 +29,8 @@ class _DoInitFrame(KontFrame):
         self.tails = tails
 
     def resume(self, value):
-        assert self.cur_name is not None
-        done = self.done + ((self.cur_name, value, self.cur_step), )
+        assert self.cur_key is not None
+        done = self.done + ((self.cur_key, value, self.cur_step), )
         return self.next(done)
 
     def next(self, done: tuple[_NIS, ...]):
@@ -49,11 +50,11 @@ class _DoInitFrame(KontFrame):
 
 
 class _DoStepFrame(KontFrame):
-    def __init__(self, env: Environment, base_env: Environment, cur_name: str | None, done: tuple[_NS, ...], pending: tuple[_NS, ...], namestep_groups: tuple[_NS, ...],
+    def __init__(self, env: Environment, base_env: Environment, cur_key: IdentifierKey | None, done: tuple[_NS, ...], pending: tuple[_NS, ...], namestep_groups: tuple[_NS, ...],
                  test: DataType, loopbody: Sequence[DataType], tails: Sequence[DataType]):
         self.env = env
         self.base_env = base_env
-        self.cur_name = cur_name
+        self.cur_key = cur_key
         self.done = done
         self.pending = pending
         self.namestep_groups = namestep_groups
@@ -63,8 +64,8 @@ class _DoStepFrame(KontFrame):
 
     def resume(self, value):
         done: tuple[_NS, ...]
-        if self.cur_name is not None:
-            done = self.done + ((self.cur_name, value), )
+        if self.cur_key is not None:
+            done = self.done + ((self.cur_key, value), )
         else:
             done = self.done
         pending = self.pending
@@ -114,7 +115,8 @@ def _sf_do(env: Environment, ops: Sequence[DataType]) -> Transition:
     test_group = list_to_python_list(ensure_list(ops[1], nullable=True))
     if len(test_group) == 0:
         raise InvalidForm("no test expression")
-    cmds = ops[2:]
+    tag = frozenset((TAG_GEN.fresh(),))
+    cmds = [add_tags(c, tag) for c in ops[2:]]
     seen_group = {}
     for group in head:
         group_lst = list_to_python_list(ensure_list(group, nullable=True))
@@ -122,10 +124,13 @@ def _sf_do(env: Environment, ops: Sequence[DataType]) -> Transition:
             raise InvalidForm("a variable group must have a length of 2 or 3")
         var = Symbol.ensure_symbol(group_lst[0])
         init = group_lst[1]
-        step = group_lst[2] if group_lst[2:] else None
+        step = add_tags(group_lst[2], tag) if group_lst[2:] else None
         if var.name in seen_group:
             raise InvalidForm("duplicate variable name")
-        seen_group[var.name] = (init, step)
+        tagged_symbol = add_tags(var, tag)
+        assert isinstance(tagged_symbol, Symbol)
+        seen_group[var.name] = (tagged_symbol.idkey(), init, step)
 
-    frm = _DoInitFrame(env, None, None, (), tuple((n, i, s) for n, (i, s) in seen_group.items()), test_group[0], cmds, test_group[1:])
+    test_group = [add_tags(t, tag) for t in test_group]
+    frm = _DoInitFrame(env, None, None, (), tuple((k, i, s) for k, i, s in seen_group.values()), test_group[0], cmds, test_group[1:])
     return frm.next(())

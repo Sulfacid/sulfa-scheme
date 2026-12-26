@@ -1,4 +1,4 @@
-from ..environment import Environment
+from ..environment import Environment, IdentifierKey
 from ..datatypes import DataType
 from ..datatypes.text import Symbol
 from ..datatypes.container import list_to_python_list, ensure_list
@@ -15,7 +15,7 @@ SPECIALFORM_TABLE = {}
 def load_special_forms(bind_to_env: Environment):
     """Caller ensure defining all special forms before call."""
     for k, v in SPECIALFORM_TABLE.items():
-        bind_to_env.bind_syntax(k, v)
+        bind_to_env.bind_syntax(IdentifierKey.base(k), v)
 
 
 class _SpecialForm(Invokable):
@@ -46,7 +46,7 @@ def ensure_arity(min: int, max: int | None, got: Sequence[DataType], formname: s
 def is_aux_keyword(env: Environment, val: DataType, name: str) -> bool:
     if not isinstance(val, Symbol) or val.name != name:
         return False
-    binding = env.lookup(name)
+    binding = env.lookup(val.idkey())
     if binding is None:
         return True
     return isinstance(binding.value, _SpecialForm) and binding.value.name == name
