@@ -5,11 +5,12 @@ from .builtins import load_builtins, builtin_proc, bind_builtin
 from .special_forms import load_special_forms
 from .api import scheme_evaluate, scheme_render, scheme_read
 from .exception import SchemeError
-from . import trace, io_context
+from . import trace, io_context, module_manager
 from .streams import InputStream, OutputStream, StdInputStream, StdOutputStream
 
 from dataclasses import dataclass
 from contextlib import contextmanager
+from pathlib import Path
 
 
 from typing import TYPE_CHECKING
@@ -63,6 +64,8 @@ class Interpreter:
         out_stream = output_stream if output_stream is not None else StdOutputStream()
         self._input_port = InputPort(in_stream)
         self._output_port = OutputPort(out_stream)
+        self._module_manager = None
+        self._user_module_paths = []
 
     def _ensure_not_booted(self):
         if self.booted:
@@ -108,6 +111,12 @@ class Interpreter:
                             aliases=aliases, returns_transition=returns_transition,
                             display_params=display_params, doc=doc)
 
+    def add_user_module_path(self, *paths: Path):
+        """Add a user path for module searching."""
+        self._ensure_not_booted()
+        for p in paths:
+            self._user_module_paths.append(p)
+
     def boot(self):
         """Initialize the global environment and install builtins/special forms.
         """
@@ -120,6 +129,7 @@ class Interpreter:
         self.base_env = base
         self.global_env = file_env
         self.booted = True
+        self._module_manager = module_manager.ModuleManager(base, user_paths=self._user_module_paths)
 
     def read(self, source: str) -> list[DataType]:
         self._ensure_booted()
@@ -130,7 +140,12 @@ class Interpreter:
     def eval(self, datum: DataType) -> DataType:
         self._ensure_booted()
         assert self.global_env is not None
-        with trace.context(), io_context.use_ports(self._input_port, self._output_port):
+        assert self._module_manager is not None
+        with (
+            trace.context(), 
+            io_context.use_ports(self._input_port, self._output_port),
+            module_manager.context(self._module_manager)
+        ):
             return scheme_evaluate(self.global_env, datum)
 
     def render(self, res: DataType) -> str:

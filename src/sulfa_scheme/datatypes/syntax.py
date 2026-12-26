@@ -16,17 +16,33 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class _SyntaxPattern:
+class SyntaxPattern:
     kind: Literal["identifier", "constant", "vector", "list"]
-    value: str | DataType | list[_SyntaxPattern]
+    value: str | DataType | list[SyntaxPattern]
     ellipsis: bool = False
     is_rest: bool = False
 
-    def make_is_rest(self) -> _SyntaxPattern:
-        return _SyntaxPattern(self.kind, self.value, self.ellipsis, True)
+    @classmethod
+    def identifier(cls, value: str, ellipsis: bool=False, is_rest: bool=False):
+        return cls("identifier", value, ellipsis, is_rest)
 
-    def make_ellipsis(self) -> _SyntaxPattern:
-        return _SyntaxPattern(self.kind, self.value, True, self.is_rest)
+    @classmethod
+    def constant(cls, value: DataType, ellipsis: bool=False, is_rest: bool=False):
+        return cls("constant", value, ellipsis, is_rest)
+
+    @classmethod
+    def vector(cls, value: list[SyntaxPattern], ellipsis: bool=False, is_rest: bool=False):
+        return cls("vector", value, ellipsis, is_rest)
+
+    @classmethod
+    def list(cls, value: list[SyntaxPattern], ellipsis: bool=False, is_rest: bool=False):
+        return cls("list", value, ellipsis, is_rest)
+
+    def convert_to_is_rest(self) -> SyntaxPattern:
+        return SyntaxPattern(self.kind, self.value, self.ellipsis, True)
+
+    def convert_to_ellipsis(self) -> SyntaxPattern:
+        return SyntaxPattern(self.kind, self.value, True, self.is_rest)
 
 
 class _LiteralMatcher:
@@ -52,21 +68,24 @@ class _LiteralMatcher:
 
 
 class SyntaxRule:
-    def __init__(self, pattern_raw: Pair, template: DataType, literals: Sequence[Symbol] = ()):
-        self.literals = tuple(literals)
-        self.literal_names = frozenset(literal.name for literal in self.literals)
-        self.pattern_tail_raw = pattern_raw.snd
-        if isinstance(self.pattern_tail_raw, (Nil, Pair)):
-            self.patterns = self._parse_patterns(self.pattern_tail_raw, set(), self.literal_names)
-        else:
-            self.patterns = [self._parse_one_pattern(self.pattern_tail_raw, set(), self.literal_names).make_is_rest()]
+    def __init__(self, patterns: Sequence[SyntaxPattern], template: DataType):
+        """Caller ensures patterns valid."""
+        self.patterns = patterns
         self.template = template
         self.depths: dict[str, int] = {}
         self._collect_depths(self.patterns, 0, self.depths)
 
     @classmethod
-    def _parse_patterns(cls, raw: DataType, seen_name: set[str], literals: frozenset[str] = frozenset()) -> list[_SyntaxPattern]:
-        res: list[_SyntaxPattern] = []
+    def from_raw(cls, pattern_pair_snd: DataType, template: DataType, literals: frozenset[str] = frozenset()):
+        if isinstance(pattern_pair_snd, (Nil, Pair)):
+            patterns = cls._parse_patterns(pattern_pair_snd, set(), literals)
+        else:
+            patterns = [cls._parse_one_pattern(pattern_pair_snd, set(), literals).convert_to_is_rest()]
+        return cls(patterns, template)
+
+    @classmethod
+    def _parse_patterns(cls, raw: DataType, seen_name: set[str], literals: frozenset[str] = frozenset()) -> list[SyntaxPattern]:
+        res: list[SyntaxPattern] = []
         has_ellipsis = False
         while not isinstance(raw, Nil):
             if has_ellipsis:
@@ -76,20 +95,20 @@ class SyntaxRule:
             if isinstance(pattern, Symbol) and pattern.name == "...":
                 if not res:
                     raise InvalidForm("unexpected ellipsis")
-                res[-1] = res[-1].make_ellipsis()
+                res[-1] = res[-1].convert_to_ellipsis()
                 has_ellipsis = True
             else:
                 res.append(cls._parse_one_pattern(pattern, seen_name, literals))
             if not isinstance(raw.snd, (Nil, Pair)):
                 if has_ellipsis:
                     raise InvalidForm("unexpected ellipsis")
-                res.append(cls._parse_one_pattern(raw.snd, seen_name, literals).make_is_rest())
+                res.append(cls._parse_one_pattern(raw.snd, seen_name, literals).convert_to_is_rest())
                 break
             raw = raw.snd
         return res
 
     @classmethod
-    def _parse_one_pattern(cls, raw, seen_name: set[str], literals: frozenset[str] = frozenset()) -> _SyntaxPattern:
+    def _parse_one_pattern(cls, raw, seen_name: set[str], literals: frozenset[str] = frozenset()) -> SyntaxPattern:
         if isinstance(raw, Symbol):
             if raw.name == "...":
                 raise InvalidForm("unexpected ellipsis")
@@ -97,18 +116,18 @@ class SyntaxRule:
                 if raw.name in seen_name:
                     raise InvalidForm("duplicate symbol patterns")
                 seen_name.add(raw.name)
-            return _SyntaxPattern("identifier", raw.name)
+            return SyntaxPattern.identifier(raw.name)
         elif isinstance(raw, (Nil, Boolean, Character, Number, String)):
-            return _SyntaxPattern("constant", raw)
+            return SyntaxPattern.constant(raw)
         elif isinstance(raw, Pair):
-            return _SyntaxPattern("list", cls._parse_patterns(raw, seen_name, literals))
+            return SyntaxPattern.list(cls._parse_patterns(raw, seen_name, literals))
         elif isinstance(raw, Vector):
-            return _SyntaxPattern("vector", cls._parse_patterns(vector2list(raw), seen_name, literals))
+            return SyntaxPattern.vector(cls._parse_patterns(vector2list(raw), seen_name, literals))
         else:
             raise InvalidForm(f"unexpected pattern {raw.render()}")
 
     @classmethod
-    def _collect_depths(cls, patterns: Sequence[_SyntaxPattern], depth: int, depths: dict[str, int]) -> None:
+    def _collect_depths(cls, patterns: Sequence[SyntaxPattern], depth: int, depths: dict[str, int]) -> None:
         for pattern in patterns:
             current = depth + (1 if pattern.ellipsis else 0)
             if pattern.kind == "identifier":
@@ -211,7 +230,7 @@ class SyntaxRule:
         return out
 
     @classmethod
-    def _match(cls, matcher: _LiteralMatcher, patterns: Sequence[_SyntaxPattern], input: Pair | Nil, table: dict[str, Any]) -> bool:
+    def _match(cls, matcher: _LiteralMatcher, patterns: Sequence[SyntaxPattern], input: Pair | Nil, table: dict[str, Any]) -> bool:
         result = cls._match_patterns(matcher, patterns, input)
         if result is None:
             return False
@@ -219,7 +238,7 @@ class SyntaxRule:
         return True
 
     @classmethod
-    def _match_patterns(cls, matcher: _LiteralMatcher, patterns: Sequence[_SyntaxPattern], input: DataType) -> dict[str, Any] | None:
+    def _match_patterns(cls, matcher: _LiteralMatcher, patterns: Sequence[SyntaxPattern], input: DataType) -> dict[str, Any] | None:
         bindings: dict[str, Any] = {}
         current = input
         for pattern in patterns:
@@ -259,7 +278,7 @@ class SyntaxRule:
         return bindings
 
     @classmethod
-    def _match_one(cls, matcher: _LiteralMatcher, pattern: _SyntaxPattern, input: DataType) -> dict[str, Any] | None:
+    def _match_one(cls, matcher: _LiteralMatcher, pattern: SyntaxPattern, input: DataType) -> dict[str, Any] | None:
         if pattern.kind == "constant":
             assert isinstance(pattern.value, DataType)
             if not equal(pattern.value, input):
@@ -294,7 +313,7 @@ class SyntaxRule:
         return items, current
 
     @classmethod
-    def _pattern_var_names(cls, pattern: _SyntaxPattern, matcher: _LiteralMatcher) -> list[str]:
+    def _pattern_var_names(cls, pattern: SyntaxPattern, matcher: _LiteralMatcher) -> list[str]:
         if pattern.kind == "identifier":
             name = cast(str, pattern.value)
             if not matcher.is_literal(name):
@@ -307,6 +326,31 @@ class SyntaxRule:
                 names.extend(cls._pattern_var_names(child, matcher))
             return names
         return []
+
+    def render_patterns(self) -> str:
+        return self._do_render_patterns(self.patterns)
+
+    @classmethod
+    def _do_render_patterns(cls, patterns: Sequence[SyntaxPattern]) -> str:
+        res = " "
+        for p in patterns:
+            if p.is_rest:
+                res += ". "
+            if p.kind == "identifier":
+                assert isinstance(p.value, str)
+                res += p.value
+            elif p.kind == "constant":
+                assert isinstance(p.value, DataType)
+                res += p.value.render()
+            else:
+                assert isinstance(p.value, list)
+                res += "(" if p.kind == "list" else "#("
+                res += cls._do_render_patterns(p.value).strip()
+                res += ")"
+            if p.ellipsis:
+                res += " ..."
+            res += " "
+        return res.strip()
                     
 
 
@@ -340,6 +384,6 @@ class SyntaxTransformer(Invokable):
         else:
             lines.append("rules:")
         for rule in self.rules:
-            form = f"({name} {rule.pattern_tail_raw.render()[1:]}"
+            form = f"({(name + ' ' + rule.render_patterns()).strip()})"
             lines.append(f"- {form}")
         return "\n".join(lines)

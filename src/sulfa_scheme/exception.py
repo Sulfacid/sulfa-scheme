@@ -133,6 +133,11 @@ class ResourceError(SchemeError):
         super().__init__(f"resource error: {msg}")
 
 
+class ModuleError(EvalError):
+    def __init__(self, msg: str):
+        super().__init__(f"module error: {msg}")
+
+
 NATIVE_ERRORS = (OverflowError, MemoryError, RecursionError)
 
 

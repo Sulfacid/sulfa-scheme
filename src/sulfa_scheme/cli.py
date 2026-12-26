@@ -6,6 +6,7 @@ from . import __version__
 
 import sys
 from typing import cast
+from pathlib import Path
 
 
 def _report_error(error: SchemeError):
@@ -19,8 +20,17 @@ def _read_line(prompt):
         return None
 
 
+def _module_paths(script: str | None) -> list[Path]:
+    paths = []
+    if script is not None:
+        paths.append(Path(script).resolve().parent)
+    paths.append(Path.cwd())
+    return paths
+
+
 def shell(show_banner: bool = False, script: str | None = None):
     interp = Interpreter()
+    interp.add_user_module_path(*_module_paths(script))
     interp.boot()
 
     def _shell_display(val: DataType):
@@ -57,6 +67,7 @@ def shell(show_banner: bool = False, script: str | None = None):
 
 def run_source(script: str):
     interp = Interpreter()
+    interp.add_user_module_path(*_module_paths(script))
     interp.boot()
     _do_run_source(script, interp)
 

@@ -22,10 +22,12 @@ A Scheme interpreter based on [R5RS](https://conservatory.scheme.org/schemers/Do
 - Character operations are Unicode-aware: character predicates follow Python's Unicode properties,
   case-insensitive comparisons use Unicode case folding, and `char->integer` / `integer->char`
   convert between characters and Unicode code points.
+- `import` / `export` provide a simple module system: `(import name)` evaluates the module
+  (a `<name>.scm` in user module paths or built-in `libs/`) once in an isolated environment
+  and binds its top-level `(export ...)` names as `name/<export>` in the current top-level environment.
 
 ### Planned extensions
 
-- `import` / `export` mechanism
 - `turtle` graphics library
 
 ## Installation

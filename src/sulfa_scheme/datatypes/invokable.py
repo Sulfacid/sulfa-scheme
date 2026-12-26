@@ -93,12 +93,16 @@ class LambdaProcedure(Procedure):
 
 
 class NativeProcedure(Procedure):
-    def __init__(self, name: str, fn, min_args: int = 0, max_args: int | None = 0, *, fn_returns_transition: bool = False):
+    TYPENAME = "builtin-procedure"
+
+    def __init__(self, name: str, fn, min_args: int = 0, max_args: int | None = 0, *, fn_returns_transition: bool = False,
+                 display_params: tuple[str, ...] | None=None):
         self.name = name
         self.fn = fn
         self.min_args = min_args
         self.max_args = max_args
         self.fn_returns_transition = fn_returns_transition
+        self.display_params = display_params
 
     def apply(self, env, arguments):
         if len(arguments) < self.min_args or (self.max_args is not None and len(arguments) > self.max_args):
@@ -106,6 +110,24 @@ class NativeProcedure(Procedure):
         if self.fn_returns_transition:
             return self.fn(env, *arguments)
         return Transition.one_value(self.fn(env, *arguments))
+
+    def render(self) -> str:
+        return f"#<builtin-proc {self.name}>"
+
+    def help_info(self, name):
+        lines = []
+        if self.display_params is not None:
+            lines.append(f"signature: ({" ".join((name,) + self.display_params)})")
+        else:
+            lines.append(f"arity: {self._arity_text()}") 
+        return "\n".join(lines)
+
+    def _arity_text(self):
+        if self.max_args is None:
+            return f"{self.min_args} or more"
+        elif self.min_args < self.max_args:
+            return f"{self.min_args} to {self.max_args}"
+        return str(self.min_args)
 
 
 # class _MacroExpandFrame(KontFrame):

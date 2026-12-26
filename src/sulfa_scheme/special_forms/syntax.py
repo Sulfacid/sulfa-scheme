@@ -27,7 +27,7 @@ def _parse_syntax_rules(env: Environment, name: str, spec: DataType) -> SyntaxTr
         pattern_raw = rule_parts[0]
         if not isinstance(pattern_raw, Pair):
             raise InvalidForm("syntax rule pattern must be a list")
-        rules.append(SyntaxRule(pattern_raw, rule_parts[1], literals))
+        rules.append(SyntaxRule.from_raw(pattern_raw.snd, rule_parts[1], frozenset(l.name for l in literals)))
     if not rules:
         raise InvalidForm("syntax-rules requires at least one rule")
     return SyntaxTransformer(env, name, literals, rules)

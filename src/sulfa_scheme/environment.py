@@ -46,7 +46,7 @@ class Environment:
         self.table: dict[IdentifierKey, Binding] = {}
         self._by_name: dict[str, list[IdentifierKey]] = {}
         self._readonly = False
-        self._is_scope_top = is_scope_top
+        self.is_scope_top = is_scope_top
 
     @staticmethod
     def _key_score(key: IdentifierKey) -> int:
@@ -135,7 +135,7 @@ class Environment:
 
     def scope_top(self):
         res = self
-        while not res._is_scope_top:
+        while not res.is_scope_top:
             assert res.parent is not None
             res = res.parent
         return res

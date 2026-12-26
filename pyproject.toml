@@ -16,3 +16,6 @@ where = ["src"]
 
 [tool.setuptools.dynamic]
 version = {attr = "sulfa_scheme.__version__"}
+
+[tool.setuptools.package-data]
+"sulfa_scheme.libs" = ["*.scm"]
