@@ -2,16 +2,30 @@
 
 A Scheme interpreter based on [R5RS](https://conservatory.scheme.org/schemers/Documents/Standards/R5RS/), available as a CLI and an embeddable Python library.
 
-## Differences from R5RS
+## Features (differences from R5RS)
 
-- No environment specifier, `(eval expr)` evaluates in the current environment. `scheme-report-environment`, `null-environment`, and `interaction-environment` are not provided.
-- `string->number` raises an error instead of returning `#f` for invalid
-  number strings. Decimal format is only recognized in radix 10.
-- `nil` is a built-in symbol bound with `()`.
+- No environment specifier; `(eval expr)` evaluates in the current environment.
+  `scheme-report-environment`, `null-environment`, and `interaction-environment` are not provided.
+- `string->number` raises an error instead of returning `#f` for invalid number strings.
+  Decimal format is only recognized in radix 10.
+- `nil` is a builtin variable bound to the empty list `()`.
+- `make-string` and `make-vector` without a fill value leave elements uninitialized;
+  accessing an uninitialized element raises an error.
+- `close-input-port` / `close-output-port` only accept file ports.
+- `help` is a special form that prints the type, signature/arity, and documentation of a binding.
+  It also documents the auxiliary keywords `syntax-rules`, `else`, `=>`, `unquote`, and `unquote-splicing`.
+- Documentation is attached to a binding with `define/doc` and `define-syntax/doc`;
+  it belongs to the name in its environment (not to the value itself) and is shown by `help`.
+- Extra builtins: `exit`, `about`, `version`, and the alias `call/cc` for `call-with-current-continuation`.
+- String literals additionally support the `\n` escape.
+- `transcript-on` and `transcript-off` are not provided.
+- Character operations are Unicode-aware: character predicates follow Python's Unicode properties,
+  case-insensitive comparisons use Unicode case folding, and `char->integer` / `integer->char`
+  convert between characters and Unicode code points.
 
 ### Planned extensions
 
-- `help`
+- `import` / `export` mechanism
 - `turtle` graphics library
 
 ## Installation

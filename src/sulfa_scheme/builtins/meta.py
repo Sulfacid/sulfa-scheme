@@ -17,6 +17,7 @@ def about_text() -> str:
         f"{NAME} {__version__}",
         DESCRIPTION,
         f"Running on Python {platform.python_version()} ({platform.system()})",
+        f"See README for differences from R5RS, or use (help name)."
     ]
     if NOT_IMPLEMENTED:
         lines.extend(["", f"Not implemented: {NOT_IMPLEMENTED}"])
