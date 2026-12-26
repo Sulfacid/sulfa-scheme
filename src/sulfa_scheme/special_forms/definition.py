@@ -55,20 +55,22 @@ def _sf_define(env: Environment, ops: Sequence[DataType]) -> Transition:
         )
 
 
-@special_form("define-macro")
-def _sf_define_macro(env: Environment, ops: Sequence[DataType]) -> Transition:
-    ensure_arity(2, None, ops, "define-macro")
-    sign = ops[0]
-    if not isinstance(sign, Pair):
-        raise InvalidForm("invalid signature")
-    if not isinstance(sign.snd, (Pair, Nil, Symbol)):
-        raise InvalidForm("invalid signature")
-    key = Symbol.ensure_symbol(sign.fst).idkey()
-    macro = Macro(sign.snd, cast(Pair, make_list(ops[1:])), env)
-    return Transition(
-        ValueCtrl.one(macro),
-        (_DefineSetFrame(env, key), )
-    )
+# unhygienic
+
+# @special_form("define-macro")
+# def _sf_define_macro(env: Environment, ops: Sequence[DataType]) -> Transition:
+#     ensure_arity(2, None, ops, "define-macro")
+#     sign = ops[0]
+#     if not isinstance(sign, Pair):
+#         raise InvalidForm("invalid signature")
+#     if not isinstance(sign.snd, (Pair, Nil, Symbol)):
+#         raise InvalidForm("invalid signature")
+#     key = Symbol.ensure_symbol(sign.fst).idkey()
+#     macro = Macro(sign.snd, cast(Pair, make_list(ops[1:])), env)
+#     return Transition(
+#         ValueCtrl.one(macro),
+#         (_DefineSetFrame(env, key), )
+#     )
 
 
 @special_form("lambda")

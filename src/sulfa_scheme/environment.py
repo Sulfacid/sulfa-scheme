@@ -8,8 +8,13 @@ from itertools import count
 class TagGen:
     def __init__(self):
         self._counter = count(1)
+        self.macro_tags: set[int] = set()
     def fresh(self) -> int:
         return next(self._counter)
+    def fresh_macro(self) -> int:
+        tag = next(self._counter)
+        self.macro_tags.add(tag)
+        return tag
 
 
 TAG_GEN = TagGen()
@@ -49,9 +54,9 @@ class Environment:
     def _find_by_name(self, name: str) -> tuple[Environment, IdentifierKey, Binding] | None:
         env: Environment | None = self
         while env is not None:
-            keys = env._by_name.get(name)
-            if keys:
-                candidate = max(keys, key=lambda k: len(k.tags))
+            candidates = [key for key in env._by_name.get(name, ()) if not (key.tags & TAG_GEN.macro_tags)]
+            if candidates:
+                candidate = max(candidates, key=lambda k: len(k.tags))
                 return env, candidate, env.table[candidate]
             env = env.parent
         return None

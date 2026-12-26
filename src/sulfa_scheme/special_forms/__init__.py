@@ -52,4 +52,4 @@ def is_aux_keyword(env: Environment, val: DataType, name: str) -> bool:
     return isinstance(binding.value, _SpecialForm) and binding.value.name == name
 
 
-from . import conditional, binding, definition, quotation, promise, iteration, sequencing
+from . import conditional, binding, definition, quotation, promise, iteration, sequencing, syntax
