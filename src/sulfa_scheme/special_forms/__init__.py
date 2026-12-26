@@ -9,16 +9,18 @@ from ..exception import ArityError
 from typing import Sequence
 
 
-SPECIALFORM_TABLE = {}
+SPECIALFORM_TABLE: dict[str, tuple[DataType, str | None]] = {}
 
 
 def load_special_forms(bind_to_env: Environment):
     """Caller ensure defining all special forms before call."""
     for k, v in SPECIALFORM_TABLE.items():
-        bind_to_env.bind_syntax(IdentifierKey.base(k), v)
+        bind_to_env.bind(IdentifierKey.base(k), v[0], kind="syntax", doc=v[1])
 
 
 class _SpecialForm(Invokable):
+    TYPENAME = "special-form"
+
     def __init__(self, name: str, fn):
         self.name = name
         self.fn = fn
@@ -30,9 +32,9 @@ class _SpecialForm(Invokable):
         assert False
 
 
-def special_form(name):
+def special_form(name, *, doc: str | None=None):
     def reg(fn):
-        SPECIALFORM_TABLE[name] = _SpecialForm(name, fn)
+        SPECIALFORM_TABLE[name] = (_SpecialForm(name, fn), doc)
         return fn
     return reg
 
@@ -52,4 +54,4 @@ def is_aux_keyword(env: Environment, val: DataType, name: str) -> bool:
     return isinstance(binding.value, _SpecialForm) and binding.value.name == name
 
 
-from . import conditional, binding, definition, quotation, promise, iteration, sequencing, syntax
+from . import conditional, binding, definition, quotation, promise, iteration, sequencing, syntax, help

@@ -44,6 +44,9 @@ class DataType:
     def apply(self, env: Environment, arguments: Sequence[DataType]) -> Transition:
         raise NotCallable(self)
 
+    def help_info(self, name: str) -> str:
+        return f"value: {self.render()}"
+
 
 class SelfEvaluating(DataType):
     def evaluate(self, env):

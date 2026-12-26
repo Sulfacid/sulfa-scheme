@@ -55,11 +55,11 @@ class SyntaxRule:
     def __init__(self, pattern_raw: Pair, template: DataType, literals: Sequence[Symbol] = ()):
         self.literals = tuple(literals)
         self.literal_names = frozenset(literal.name for literal in self.literals)
-        pattern_tail = pattern_raw.snd
-        if isinstance(pattern_tail, (Nil, Pair)):
-            self.patterns = self._parse_patterns(pattern_tail, set(), self.literal_names)
+        self.pattern_tail_raw = pattern_raw.snd
+        if isinstance(self.pattern_tail_raw, (Nil, Pair)):
+            self.patterns = self._parse_patterns(self.pattern_tail_raw, set(), self.literal_names)
         else:
-            self.patterns = [self._parse_one_pattern(pattern_tail, set(), self.literal_names).make_is_rest()]
+            self.patterns = [self._parse_one_pattern(self.pattern_tail_raw, set(), self.literal_names).make_is_rest()]
         self.template = template
         self.depths: dict[str, int] = {}
         self._collect_depths(self.patterns, 0, self.depths)
@@ -168,10 +168,12 @@ class SyntaxRule:
         i = 0
         while i < len(elements):
             element = elements[i]
-            if i + 1 < len(elements) and isinstance(elements[i + 1], Symbol) and elements[i + 1].name == "...":
-                result.extend(self._instantiate_ellipsis(element, table, index, macro_tag))
-                i += 2
-                continue
+            if i + 1 < len(elements):
+                last = elements[i + 1]
+                if isinstance(last, Symbol) and last.name == "...":
+                    result.extend(self._instantiate_ellipsis(element, table, index, macro_tag))
+                    i += 2
+                    continue
             result.append(self._instantiate(element, table, index, macro_tag))
             i += 1
         return result
@@ -330,3 +332,14 @@ class SyntaxTransformer(Invokable):
 
     def render(self) -> str:
         return f"#<syntax-transformer {self.name}>"
+
+    def help_info(self, name):
+        lines = []
+        if self.literals:
+            lines.append(f"rules: (with aux-keywords {", ".join([f"\"{l.render()}\"" for l in self.literals])})")
+        else:
+            lines.append("rules:")
+        for rule in self.rules:
+            form = f"({name} {rule.pattern_tail_raw.render()[1:]}"
+            lines.append(f"- {form}")
+        return "\n".join(lines)

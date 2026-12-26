@@ -48,17 +48,18 @@ class Invokable(SelfEvaluating):
             raise ArityError((len(self.parameters), len(self.parameters) if self.param_rest is None else None), len(arguments), self.render())
         
         for p, a in zip(self.parameters, arguments[:len(self.parameters)]):
-            new_env.bind_value(p, a)
+            new_env.bind(p, a, kind="value")
 
         if self.param_rest is not None:
-            new_env.bind_value(self.param_rest, make_list(arguments[len(self.parameters):]))
+            new_env.bind(self.param_rest, make_list(arguments[len(self.parameters):]), kind="value")
         
         return make_seq_transition(new_env, list_to_python_list(self.body), Unspecified())
 
+    def help_info(self, name) -> str:
+        return ""
+
 
 class Procedure(Invokable):
-    TYPENAME = "procedure"
-
     def invoke(self, env, operands):
         operands_lst = list_to_python_list(ensure_list(operands, nullable=True))
         if operands_lst:
@@ -70,6 +71,8 @@ class Procedure(Invokable):
 
 
 class LambdaProcedure(Procedure):
+    TYPENAME = "lambda-procedure"
+
     def render(self):
         if self.parameters and self.param_rest:
             params = f"({' '.join(p.name for p in self.parameters)} . {self.param_rest.name})"
@@ -78,6 +81,15 @@ class LambdaProcedure(Procedure):
         else:
             params = f"({' '.join(p.name for p in self.parameters)})"
         return f"#<lambda {params}>"
+
+    def help_info(self, name):
+        params = [p.name for p in self.parameters]
+        if self.param_rest is not None:
+            params.append(".")
+            params.append(self.param_rest.name)
+        if not params:
+            return f"signature: ({name})"
+        return f"signature: ({name} {' '.join(params)})"
 
 
 class NativeProcedure(Procedure):
@@ -95,33 +107,30 @@ class NativeProcedure(Procedure):
             return self.fn(env, *arguments)
         return Transition.one_value(self.fn(env, *arguments))
 
-    def render(self) -> str:
-        return f"#<procedure {self.name}>"
+
+# class _MacroExpandFrame(KontFrame):
+#     def __init__(self, env):
+#         self.env = env
+
+#     def resume(self, value):
+#         return Transition.eval(self.env, value)
 
 
-class _MacroExpandFrame(KontFrame):
-    def __init__(self, env):
-        self.env = env
+# class Macro(Invokable):
+#     TYPENAME = "macro"
 
-    def resume(self, value):
-        return Transition.eval(self.env, value)
+#     def invoke(self, env, operands):
+#         return Transition(ApplyCtrl(env, self, tuple(list_to_python_list(ensure_list(operands, nullable=True)))), ())
 
+#     def apply(self, env, arguments):
+#         transition = super().apply(env, arguments)
+#         return Transition(transition.control, (_MacroExpandFrame(env),) + transition.kontframes)
 
-class Macro(Invokable):
-    TYPENAME = "macro"
+#     def eqv_key(self):
+#         return ("macro", id(self))
 
-    def invoke(self, env, operands):
-        return Transition(ApplyCtrl(env, self, tuple(list_to_python_list(ensure_list(operands, nullable=True)))), ())
-
-    def apply(self, env, arguments):
-        transition = super().apply(env, arguments)
-        return Transition(transition.control, (_MacroExpandFrame(env),) + transition.kontframes)
-
-    def eqv_key(self):
-        return ("macro", id(self))
-
-    def render(self):
-        return "#<macro>"
+#     def render(self):
+#         return "#<macro>"
 
 
 def _wind_travel(

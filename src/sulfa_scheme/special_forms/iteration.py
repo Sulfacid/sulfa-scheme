@@ -43,7 +43,7 @@ class _DoInitFrame(KontFrame):
         bound_env = Environment(self.env)
         namestep_groups = []
         for n, i, s in done:
-            bound_env.bind_value(n, i)
+            bound_env.bind(n, i, kind="value")
             namestep_groups.append((n, s))
         loop_frm = _DoLoopFrame(bound_env, self.env, tuple(namestep_groups), self.test, self.loopbody, self.tails)
         return Transition(EvalCtrl(bound_env, self.test), (loop_frm, ))
@@ -83,7 +83,7 @@ class _DoStepFrame(KontFrame):
             )
         new_env = Environment(self.base_env)
         for n, v in done:
-            new_env.bind_value(n, v)
+            new_env.bind(n, v, kind="value")
         loop_frm = _DoLoopFrame(new_env, self.base_env, self.namestep_groups, self.test, self.loopbody, self.tails)
         return Transition(EvalCtrl(new_env, self.test), (loop_frm, ))
     

@@ -1,7 +1,7 @@
 from . import special_form, ensure_arity
 from ..datatypes import DataType, Unspecified
 from ..datatypes.container import Pair, ensure_list, list_to_python_list
-from ..datatypes.text import Symbol
+from ..datatypes.text import Symbol, String
 from ..datatypes.convert import add_tags
 from ..datatypes.syntax import SyntaxRule, SyntaxTransformer
 from ..environment import Environment, TAG_GEN
@@ -33,13 +33,23 @@ def _parse_syntax_rules(env: Environment, name: str, spec: DataType) -> SyntaxTr
     return SyntaxTransformer(env, name, literals, rules)
 
 
+def _do_define_syntax(env: Environment, symbol: Symbol, syntaxrules_raw: DataType, doc: str | None=None):
+    transformer = _parse_syntax_rules(env, symbol.name, syntaxrules_raw)
+    env.bind(symbol.idkey(), transformer, kind="syntax", doc=doc)
+    return Transition.one_value(Unspecified())
+
+
 @special_form("define-syntax")
 def _sf_define_syntax(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, 2, ops, "define-syntax")
-    name = Symbol.ensure_symbol(ops[0])
-    transformer = _parse_syntax_rules(env, name.name, ops[1])
-    env.bind_syntax(name.idkey(), transformer)
-    return Transition.one_value(Unspecified())
+    return _do_define_syntax(env, Symbol.ensure_symbol(ops[0]), ops[1])
+
+
+@special_form("define-syntax/doc")
+def _sf_define_syntax_w_doc(env: Environment, ops: Sequence[DataType]) -> Transition:
+    ensure_arity(3, 3, ops, "define-syntax/doc")
+    doc = String.ensure_string(ops[1]).content()
+    return _do_define_syntax(env, Symbol.ensure_symbol(ops[0]), ops[2], doc)
 
 
 def _make_let_syntax(env: Environment, ops: Sequence[DataType], formname: str, recursive: bool) -> Transition:
@@ -62,7 +72,7 @@ def _make_let_syntax(env: Environment, ops: Sequence[DataType], formname: str, r
         transformer = _parse_syntax_rules(def_env, name.name, spec)
         tagged_name = add_tags(name, tag)
         assert isinstance(tagged_name, Symbol)
-        new_env.bind_syntax(tagged_name.idkey(), transformer)
+        new_env.bind(tagged_name.idkey(), transformer, kind="syntax")
     body = [add_tags(statement, tag) for statement in body]
     return make_seq_transition(new_env, body, Unspecified())
 

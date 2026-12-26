@@ -5,7 +5,7 @@ from typing import Literal
 from itertools import count
 
 
-class TagGen:
+class _TagGen:
     def __init__(self):
         self._counter = count(1)
         self.macro_tags: set[int] = set()
@@ -17,13 +17,14 @@ class TagGen:
         return tag
 
 
-TAG_GEN = TagGen()
+TAG_GEN = _TagGen()
 
 
 @dataclass(frozen=True)
 class Binding:
     kind: Literal["value", "syntax"]
     value: object
+    doc: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,13 +86,15 @@ class Environment:
         found = self.find_binding(key)
         return None if found is None else found[2]
 
-    def bind_value(self, key: IdentifierKey, value):
+    def bind(self, key: IdentifierKey, value, *, kind: Literal["value", "syntax"], doc: str | None=None):
         self.ensure_not_readonly()
-        self._bind(key, Binding("value", value))
+        self._bind(key, Binding(kind, value, doc))
 
-    def bind_syntax(self, key: IdentifierKey, syntax):
+    def update_value(self, key: IdentifierKey, value):
         self.ensure_not_readonly()
-        self._bind(key, Binding("syntax", syntax))
+        old = self.table.get(key)
+        doc = old.doc if old is not None else None
+        self._bind(key, Binding("value", value, doc))
 
     def _bind(self, key: IdentifierKey, binding: Binding):
         self.table[key] = binding

@@ -83,16 +83,17 @@ class Interpreter:
             if name in self._builtin_table:
                 self._builtin_table.pop(name)
 
-    def install_builtin(self, name: str, datum: DataType):
+    def install_builtin(self, name: str, datum: DataType, *, doc: str | None=None):
         """Bind a Scheme value as a builtin under `name` before boot.
 
         Overrides any catalog builtin with the same name.
         Raises `RuntimeError` if the interpreter has already booted.
         """
         self._ensure_not_booted()
-        bind_builtin(name, datum, table=self._builtin_table)
+        bind_builtin(name, datum, table=self._builtin_table, doc=doc)
 
-    def builtin_proc_installer(self, name: str, min_args: int, max_args: int | None, *, aliases=(), returns_transition=False):
+    def builtin_proc_installer(self, name: str, min_args: int, max_args: int | None, *, aliases=(), returns_transition=False, 
+                               display_params: tuple[str, ...] | None=None, doc: str | None=None):
         """Return a decorator installing a Python callable as a builtin proc.
         
         The decorated function is called as `fn(env, *args)`.
@@ -103,7 +104,9 @@ class Interpreter:
         Raises `RuntimeError` if the interpreter has already booted.
         """
         self._ensure_not_booted()
-        return builtin_proc(name, min_args, max_args, table=self._builtin_table, aliases=aliases, returns_transition=returns_transition)
+        return builtin_proc(name, min_args, max_args, table=self._builtin_table, 
+                            aliases=aliases, returns_transition=returns_transition,
+                            display_params=display_params, doc=doc)
 
     def boot(self):
         """Initialize the global environment and install builtins/special forms.

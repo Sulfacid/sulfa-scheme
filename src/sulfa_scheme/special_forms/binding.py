@@ -35,7 +35,7 @@ class _LetFrame(KontFrame):
             )
         bound_env = Environment(self.env)
         for n, v in done:
-            bound_env.bind_value(n, v)
+            bound_env.bind(n, v, kind="value")
         return make_seq_transition(bound_env, self.body, Unspecified())
 
 
@@ -75,7 +75,7 @@ def _sf_let(env: Environment, ops: Sequence[DataType]) -> Transition:
         )
         tagged_symbol = add_tags(var, tag)
         assert isinstance(tagged_symbol, Symbol)
-        new_env.bind_value(tagged_symbol.idkey(), proc)
+        new_env.bind(tagged_symbol.idkey(), proc, kind="value")
         return Transition(InvokeCtrl(env, proc, make_list(args_unevaluated)), ())
     frm = _LetFrame(env, None, (), tuple((p.idkey(), a) for p, a in zip(params, args_unevaluated)), body)
     return frm.next(())
@@ -99,7 +99,7 @@ class _LetStarFrame(KontFrame):
     def resume(self, value):
         assert self.key is not None
         bound_env = Environment(self.env)
-        bound_env.bind_value(self.key, value)
+        bound_env.bind(self.key, value, kind="value")
         return _LetStarFrame(bound_env, None, self.pending, self.body).next()
 
 
@@ -190,7 +190,7 @@ class _LetRecFrame(KontFrame):
                 (_LetRecFrame(self.bound_env, self.pending[0][0], done, self.pending[1:], self.body), )
             )
         for n, v in done:
-            self.bound_env.bind_value(n, v)
+            self.bound_env.bind(n, v, kind="value")
         return make_seq_transition(self.bound_env, self.body, Unspecified())
 
 
@@ -212,6 +212,6 @@ def _sf_letrec(env: Environment, ops: Sequence[DataType]) -> Transition:
         if symbol.name in seen_name:
             raise InvalidForm("duplicate binding") 
         seen_name.add(symbol.name)
-        new_env.bind_value(symbol.idkey(), _Uninitialized())
+        new_env.bind(symbol.idkey(), _Uninitialized(), kind="value")
     frm = _LetRecFrame(new_env, None, (), tuple((symbol.idkey(), init) for symbol, init in bindings), body)
     return frm.next(())
