@@ -1,4 +1,4 @@
-from . import special_form, ensure_arity, is_aux_keyword
+from . import special_form, ensure_arity, is_aux_keyword, auxiliary_keyword
 from ..environment import Environment
 from ..datatypes import DataType
 from ..datatypes.container import Pair, Vector, ensure_list, list_to_python_list, make_list
@@ -9,7 +9,27 @@ from ..evaluator.core import Transition, KontFrame, Control, EvalCtrl
 from typing import Sequence, cast
 
 
-@special_form("quote")
+auxiliary_keyword("unquote", doc=
+    "(unquote expr)\n"
+    "\n"
+    "Auxiliary keyword used inside `quasiquote`.\n"
+    "At the matching quotation level, the form is replaced by the value of `expr`.\n"
+    "See `(help quasiquote)`.")
+
+auxiliary_keyword("unquote-splicing", doc=
+    "(unquote-splicing expr)\n"
+    "\n"
+    "Auxiliary keyword used inside `quasiquote`.\n"
+    "At the matching quotation level, `expr` must evaluate to a list,\n"
+    "whose elements are spliced into the surrounding list or vector.\n"
+    "See `(help quasiquote)`.")
+
+
+@special_form("quote", doc=
+    "(quote datum)\n"
+    "\n"
+    "Return `datum` as a literal value without evaluating it.\n"
+    "`(quote datum)` may also be written as `'datum`.")
 def _sf_quote(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(1, 1, ops, "quote")
     return Transition.one_value(strip_tags(ops[0]))
@@ -160,7 +180,16 @@ class _QuasiVectorSpliceFrame(KontFrame):
         return _QuasiVectorFrame(self.env, self.done, self.pending, self.depth).next(self.done + items)
 
 
-@special_form("quasiquote")
+@special_form("quasiquote", doc=
+    "(quasiquote template)\n"
+    "\n"
+    "Return the value of `template` with `unquote` and `unquote-splicing` parts evaluated.\n"
+    "Inside `template`, `(unquote expr)` is replaced by the value of `expr`,\n"
+    "and `(unquote-splicing expr)` splices a list value into the surrounding list or vector.\n"
+    "See `(help unquote)` and `(help unquote-splicing)` for the auxiliary keywords.\n"
+    "Nested `quasiquote` forms increase the quotation level;\n"
+    "an `unquote` only takes effect at the matching level.\n"
+    "`(quasiquote template)` may also be written with a leading backtick before `template`.")
 def _sf_quasiquote(env: Environment, ops: list[DataType]) -> Transition:
     quoted = ensure_arity(1, 1, ops, "quasiquote")[0]
     return Transition(_QuasiCtrl(env, quoted, 1), ())

@@ -39,7 +39,17 @@ class _LetFrame(KontFrame):
         return make_seq_transition(bound_env, self.body, Unspecified())
 
 
-@special_form("let")
+@special_form("let", doc=
+    "(let ((var init) ...) body ...)\n"
+    "(let name ((var init) ...) body ...)\n"
+    "\n"
+    "Evaluate each `init` in the current environment.\n"
+    "Bind the `var`s to those values in a new environment.\n"
+    "Evaluate `body ...` in order in that environment and return the value of the last one.\n"
+    "In the second form, bind `name` to a procedure in that environment,\n"
+    "whose parameters are the `var`s and whose body is `body ...`.\n"
+    "Then call it with the values of the `init`s.\n"
+    "This is the named `let` form, useful for iteration.")
 def _sf_let(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "let")
     if isinstance(ops[0], Symbol):
@@ -103,7 +113,13 @@ class _LetStarFrame(KontFrame):
         return _LetStarFrame(bound_env, None, self.pending, self.body).next()
 
 
-@special_form("let*")
+@special_form("let*", doc=
+    "(let* ((var init) ...) body ...)\n"
+    "\n"
+    "Like `let`, but evaluate the `init`s sequentially from left to right.\n"
+    "Each `init` is evaluated in an environment where the preceding `var`s are already bound.\n"
+    "Evaluate `body ...` in an environment where all `var`s are bound,\n"
+    "and return the value of the last one.")
 def _sf_letS(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "let*")
     bindings = list_to_python_list(ensure_list(ops[0], nullable=True))
@@ -194,7 +210,14 @@ class _LetRecFrame(KontFrame):
         return make_seq_transition(self.bound_env, self.body, Unspecified())
 
 
-@special_form("letrec")
+@special_form("letrec", doc=
+    "(letrec ((var init) ...) body ...)\n"
+    "\n"
+    "Bind all `var`s in a new environment, then evaluate all `init`s in that environment.\n"
+    "Referencing a variable before its initialization completes is an error.\n"
+    "Once all `init`s are evaluated, bind the `var`s to their values and evaluate `body ...` in order,\n"
+    "returning the value of the last one.\n"
+    "This allows mutually recursive procedures to be defined.")
 def _sf_letrec(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "letrec")
     tag = frozenset((TAG_GEN.fresh(),))

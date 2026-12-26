@@ -10,6 +10,11 @@ from typing import Sequence
 
 
 SPECIALFORM_TABLE: dict[str, tuple[DataType, str | None]] = {}
+AUXILIARY_KEYWORDS: dict[str, str] = {}
+
+
+def auxiliary_keyword(name: str, *, doc: str):
+    AUXILIARY_KEYWORDS[name] = doc
 
 
 def load_special_forms(bind_to_env: Environment):

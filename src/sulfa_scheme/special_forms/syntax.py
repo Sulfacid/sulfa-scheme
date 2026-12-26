@@ -1,4 +1,4 @@
-from . import special_form, ensure_arity
+from . import special_form, ensure_arity, auxiliary_keyword
 from ..datatypes import DataType, Unspecified
 from ..datatypes.container import Pair, ensure_list, list_to_python_list
 from ..datatypes.text import Symbol, String
@@ -33,19 +33,47 @@ def _parse_syntax_rules(env: Environment, name: str, spec: DataType) -> SyntaxTr
     return SyntaxTransformer(env, name, literals, rules)
 
 
+auxiliary_keyword("syntax-rules", doc=
+    "(syntax-rules (literal ...) (pattern template) ...)\n"
+    "\n"
+    "A transformer specification for `define-syntax`, `let-syntax`, and `letrec-syntax`.\n"
+    "See `(help define-syntax)`, `(help let-syntax)`, and `(help letrec-syntax)`.\n"
+    "`literal ...` lists identifiers that must match themselves literally.\n"
+    "Each rule is a `(pattern template)` pair.\n"
+    "The first element of a pattern is the keyword position and is not matched against the input.\n"
+    "Identifiers in a pattern that are not literals or `...` are pattern variables and match any datum.\n"
+    "A pattern variable followed by `...` matches zero or more elements;\n"
+    "dotted patterns `(a b . rest)` match improper lists.\n"
+    "In templates, pattern variables are replaced by their matched values,\n"
+    "and `...` repeats the preceding template element for each matched element.")
+
+
 def _do_define_syntax(env: Environment, symbol: Symbol, syntaxrules_raw: DataType, doc: str | None=None):
     transformer = _parse_syntax_rules(env, symbol.name, syntaxrules_raw)
     env.bind(symbol.idkey(), transformer, kind="syntax", doc=doc)
     return Transition.one_value(Unspecified())
 
 
-@special_form("define-syntax")
+@special_form("define-syntax", doc=
+    "(define-syntax keyword transformer)\n"
+    "\n"
+    "Bind `keyword` as a syntactic keyword in the current environment.\n"
+    "`transformer` must be a `(syntax-rules ...)` specification.\n"
+    "See `(help syntax-rules)` for the transformer format.\n"
+    "When `keyword` appears as the first element of a list form,\n"
+    "the form is expanded according to the transformer's rules before it is evaluated.\n"
+    "No documentation is attached to the binding; use `define-syntax/doc` to attach one.\n"
+    "Returns an unspecified value.")
 def _sf_define_syntax(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, 2, ops, "define-syntax")
     return _do_define_syntax(env, Symbol.ensure_symbol(ops[0]), ops[1])
 
 
-@special_form("define-syntax/doc")
+@special_form("define-syntax/doc", doc=
+    "(define-syntax/doc keyword doc transformer)\n"
+    "\n"
+    "The same as `define-syntax`, except that the literal string `doc` is attached to `keyword`.\n"
+    "Returns an unspecified value.")
 def _sf_define_syntax_w_doc(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(3, 3, ops, "define-syntax/doc")
     doc = String.ensure_string(ops[1]).content()
@@ -77,11 +105,26 @@ def _make_let_syntax(env: Environment, ops: Sequence[DataType], formname: str, r
     return make_seq_transition(new_env, body, Unspecified())
 
 
-@special_form("let-syntax")
+@special_form("let-syntax", doc=
+    "(let-syntax ((keyword transformer) ...) body ...)\n"
+    "\n"
+    "Bind each `keyword` to its `transformer` in a new environment and evaluate `body ...` in it.\n"
+    "Each `transformer` must be a `(syntax-rules ...)` specification;\n"
+    "see `(help syntax-rules)` for the transformer format.\n"
+    "The transformers are created in the outer environment,\n"
+    "so they cannot refer to the keywords being defined.\n"
+    "Returns the value of the last expression of `body ...`.")
 def _sf_let_syntax(env: Environment, ops: Sequence[DataType]) -> Transition:
     return _make_let_syntax(env, ops, "let-syntax", recursive=False)
 
 
-@special_form("letrec-syntax")
+@special_form("letrec-syntax", doc=
+    "(letrec-syntax ((keyword transformer) ...) body ...)\n"
+    "\n"
+    "Like `let-syntax`, but the transformers are created in the new environment.\n"
+    "Each `transformer` must be a `(syntax-rules ...)` specification;\n"
+    "see `(help syntax-rules)` for the transformer format.\n"
+    "They may refer to the keywords being defined, including recursively.\n"
+    "Returns the value of the last expression of `body ...`.")
 def _sf_letrec_syntax(env: Environment, ops: Sequence[DataType]) -> Transition:
     return _make_let_syntax(env, ops, "letrec-syntax", recursive=True)

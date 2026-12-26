@@ -52,7 +52,16 @@ def _do_define_func(env: Environment, sign: Pair, body: Sequence[DataType], doc:
     )
 
 
-@special_form("define", doc="""""")
+@special_form("define", doc=
+    "(define name expr)\n"
+    "(define (name param ...) body ...)\n"
+    "\n"
+    "Bind `name` in the current environment, replacing any existing binding.\n"
+    "The first form evaluates `expr` and binds `name` to its value.\n"
+    "The second form is equivalent to `(define name (lambda (param ...) body ...))`.\n"
+    "`param ...` may be a fixed parameter list, a rest parameter, or a dotted list `(a b . rest)`.\n"
+    "No documentation is attached to the binding; use `define/doc` to attach one.\n"
+    "Returns an unspecified value.")
 def _sf_define(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "define")
     sign = ops[0]
@@ -63,7 +72,12 @@ def _sf_define(env: Environment, ops: Sequence[DataType]) -> Transition:
         return _do_define(env, Symbol.ensure_symbol(sign), ops[1])
 
 
-@special_form("define/doc")
+@special_form("define/doc", doc=
+    "(define/doc name doc expr)\n"
+    "(define/doc (name param ...) doc body ...)\n"
+    "\n"
+    "The same as `define`, except that the literal string `doc` is attached to `name`.\n"
+    "Returns an unspecified value.")
 def _sf_define_w_doc(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(3, None, ops, "define/doc")
     sign = ops[0]
@@ -93,7 +107,15 @@ def _sf_define_w_doc(env: Environment, ops: Sequence[DataType]) -> Transition:
 #     )
 
 
-@special_form("lambda")
+@special_form("lambda", doc=
+    "(lambda formals body ...)\n"
+    "\n"
+    "Create a procedure that evaluates `body ...` in a new environment when called.\n"
+    "`formals` may be a fixed parameter list `(a b)`, a single rest parameter `r`,\n"
+    "or a dotted list `(a b . r)`.\n"
+    "The rest parameter is bound to a list of the remaining arguments.\n"
+    "The value of the last expression in `body ...` is returned when the procedure is called.\n"
+    "Returns the newly created procedure.")
 def _sf_lambda(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "lambda")
     return Transition(
@@ -112,7 +134,13 @@ class _SetFrame(KontFrame):
         return Transition.one_value(Unspecified())
 
 
-@special_form("set!")
+@special_form("set!", doc=
+    "(set! name expr)\n"
+    "\n"
+    "Evaluate `expr` and store its value in the existing binding of `name`,\n"
+    "changing the value of every subsequent reference to `name`.\n"
+    "It is an error if `name` is not bound to a value.\n"
+    "Returns an unspecified value.")
 def _sf_set(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, 2, ops, "set!")
     var = Symbol.ensure_symbol(ops[0])

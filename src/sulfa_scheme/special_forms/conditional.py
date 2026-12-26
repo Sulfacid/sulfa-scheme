@@ -1,4 +1,4 @@
-from . import special_form, ensure_arity, is_aux_keyword
+from . import special_form, ensure_arity, is_aux_keyword, auxiliary_keyword
 from ..environment import Environment
 from ..datatypes import DataType, Unspecified, eqv_key
 from ..datatypes.boolean import Boolean
@@ -8,6 +8,23 @@ from ..evaluator.core import Transition, ValueCtrl, EvalCtrl, ApplyCtrl, KontFra
 
 
 from typing import Sequence, cast
+
+
+auxiliary_keyword("else", doc=
+    "(else expr ...)\n"
+    "\n"
+    "Auxiliary keyword used in the last clause of `cond` and `case`.\n"
+    "Its clause is selected when no earlier clause matches;\n"
+    "the `expr ...` are evaluated in order and the value of the last one is returned.\n"
+    "See `(help cond)` and `(help case)`.")
+
+auxiliary_keyword("=>", doc=
+    "(test => proc)\n"
+    "\n"
+    "Auxiliary keyword used in a clause of `cond`.\n"
+    "If `test` yields a true value, `proc` is applied to the value of `test`\n"
+    "and the value of that application is returned.\n"
+    "See `(help cond)`.")
 
 
 class _IfFrame(KontFrame):
@@ -22,7 +39,14 @@ class _IfFrame(KontFrame):
         else:
             return Transition.eval(self.env, self.else_branch)
 
-@special_form("if")
+@special_form("if", doc=
+    "(if test consequent)\n"
+    "(if test consequent alternate)\n"
+    "\n"
+    "Evaluate `test`.\n"
+    "If `test` yields a true value, evaluate `consequent` and return its value.\n"
+    "Otherwise evaluate `alternate` and return its value,\n"
+    "or return an unspecified value if `alternate` is omitted.")
 def _sf_if(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, 3, ops, "if")
     return Transition(
@@ -74,7 +98,19 @@ class _CondFrame(KontFrame):
         else:
             return self.next()
 
-@special_form("cond")
+@special_form("cond", doc=
+    "(cond clause ...)\n"
+    "\n"
+    "Each `clause` is `(test expr ...)`, `(test)`, `(test => proc)`,\n"
+    "or the last clause `(else expr ...)`.\n"
+    "See `(help else)` and `(help =>)` for the auxiliary keywords used in clauses.\n"
+    "Evaluate tests in order until one yields a true value.\n"
+    "If the matching clause has no `expr`, return the value of its `test`.\n"
+    "If the matching clause is `(test => proc)`,\n"
+    "apply `proc` to the value of `test` and return its value.\n"
+    "If the matching clause is `(else expr ...)`,\n"
+    "evaluate `expr ...` in order and return the value of the last one.\n"
+    "If no test yields a true value, return an unspecified value.")
 def _sf_cond(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(1, None, ops, "cond")
     place = 0
@@ -106,7 +142,17 @@ class _CaseFrame(KontFrame):
         return Transition.one_value(Unspecified())
 
 
-@special_form("case")
+@special_form("case", doc=
+    "(case key clause ...)\n"
+    "\n"
+    "Evaluate `key` to obtain the case key.\n"
+    "Each `clause` is `((datum ...) expr ...)`, or the last clause may be `(else expr ...)`.\n"
+    "See `(help else)` for the auxiliary keyword used in the last clause.\n"
+    "Clauses are searched for a `datum` `eqv?` to the case key.\n"
+    "Evaluate the `expr ...` of the matching clause in order and return the value of the last one.\n"
+    "If no datum matches and an `else` clause is present,\n"
+    "evaluate its `expr ...` in order and return the value of the last one.\n"
+    "If no clause matches, return an unspecified value.")
 def _sf_case(env: Environment, ops: Sequence[DataType]) -> Transition:
     ensure_arity(2, None, ops, "case")
     key_expr = ops[0]
@@ -151,7 +197,13 @@ class _AndFrame(KontFrame):
             return Transition.one_value(value)
         return self.next()
 
-@special_form("and")
+@special_form("and", doc=
+    "(and expr ...)\n"
+    "\n"
+    "Evaluate `expr ...` from left to right.\n"
+    "If an `expr` yields `#f`, return `#f` without evaluating the remaining expressions.\n"
+    "If all `expr ...` yield true values, return the value of the last one.\n"
+    "If no `expr` is given, return `#t`.")
 def _sf_and(env: Environment, ops: list[DataType]) -> Transition:
     ensure_arity(0, None, ops, "and")
     frm = _AndFrame(env, tuple(ops))
@@ -175,7 +227,14 @@ class _OrFrame(KontFrame):
             return Transition.one_value(value)
         return self.next()
 
-@special_form("or")
+@special_form("or", doc=
+    "(or expr ...)\n"
+    "\n"
+    "Evaluate `expr ...` from left to right.\n"
+    "If an `expr` yields a true value,\n"
+    "return that value without evaluating the remaining expressions.\n"
+    "If all `expr ...` yield false values, return `#f`.\n"
+    "If no `expr` is given, return `#f`.")
 def _sf_or(env: Environment, ops: list[DataType]) -> Transition:
     ensure_arity(0, None, ops, "or")
     frm = _OrFrame(env, tuple(ops))

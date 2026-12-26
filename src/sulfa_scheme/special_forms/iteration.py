@@ -108,7 +108,18 @@ class _DoLoopFrame(KontFrame):
         return make_seq_transition(self.env, self.tails, Unspecified())
 
 
-@special_form("do")
+@special_form("do", doc=
+    "(do ((var init step) ...) (test expr ...) command ...)\n"
+    "\n"
+    "Evaluate each `init` in the current environment.\n"
+    "Bind the `var`s to those values in a new environment.\n"
+    "A `step` may be omitted, in which case `var` keeps its value between iterations.\n"
+    "At the start of each iteration, evaluate `test`.\n"
+    "If `test` yields a true value, evaluate `expr ...` in order and return the value of the last one,\n"
+    "or an unspecified value if there are no `expr`.\n"
+    "Otherwise evaluate `command ...` in order,\n"
+    "evaluate the `step` expressions in the current environment,\n"
+    "rebind the `var`s to their values, and start the next iteration.")
 def _sf_do(env: Environment, ops: Sequence[DataType]) -> Transition:
     ops = ensure_arity(2, None, ops, "do")
     head = list_to_python_list(ensure_list(ops[0], nullable=True))

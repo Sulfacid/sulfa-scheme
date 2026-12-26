@@ -1,4 +1,4 @@
-from . import special_form, ensure_arity
+from . import special_form, ensure_arity, AUXILIARY_KEYWORDS
 from .. import io_context
 from ..evaluator.core import Transition
 from ..datatypes import DataType, Unspecified
@@ -22,29 +22,34 @@ def _lambda_signature(name: str, proc: LambdaProcedure):
     return f"({name} {' '.join(params)})"
 
 
-@special_form("help")
+@special_form("help", doc=
+    "(help name)\n"
+    "\n"
+    "Display information about the binding of `name` in the current environment.\n"
+    "Shows the type of the bound value, its signature or arity when available, and its documentation.\n"
+    "Writes the output to the current output port and returns an unspecified value.")
 def _sf_help(env: Environment, ops: Sequence[DataType]):
     ensure_arity(1, 1, ops, "help")
     target = Symbol.ensure_symbol(ops[0])
+    res = target.render()
     b = env.lookup(target.idkey())
     if b is None:
-        raise UnknownIdentifier(target.name)
+        doc = AUXILIARY_KEYWORDS.get(target.name)
+        if doc is None:
+            raise UnknownIdentifier(target.name)
+        lines = ["type: special-form-aux-keyword"]
     else:
-        res = target.render()
         value = cast(DataType, b.value)
         lines = [f"type: {value.TYPENAME}"]
         info = value.help_info(target.name)
         if info.strip():
             lines.append("")
-            info_lines = info.strip().splitlines()
-            for info_line in info_lines:
-                lines.append(info_line)
-        if b.doc is not None and b.doc.strip():
-            lines.append("")
-            doc_lines = b.doc.strip().splitlines()
-            for doc_line in doc_lines:
-                lines.append(doc_line)
-        for line in lines:
-            res += "\n  " + line
+            lines.extend(info.strip().splitlines())
+        doc = b.doc
+    if doc is not None and doc.strip():
+        lines.append("")
+        lines.extend(doc.strip().splitlines())
+    for line in lines:
+        res += "\n  " + line
     io_context.write_current_output("\n" + res + "\n\n")
     return Transition.one_value(Unspecified())
