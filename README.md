@@ -5,14 +5,9 @@ A Scheme interpreter based on [R5RS](https://conservatory.scheme.org/schemers/Do
 ## Differences from R5RS
 
 - No environment specifier, `(eval expr)` evaluates in the current environment. `scheme-report-environment`, `null-environment`, and `interaction-environment` are not provided.
-- Provides CS61A-style `define-macro` (unhygienic).
 - `string->number` raises an error instead of returning `#f` for invalid
   number strings. Decimal format is only recognized in radix 10.
 - `nil` is a built-in symbol bound with `()`.
-
-### Not Implemented Yet
-
-- `define-syntax`, `syntax-rules`, `let-syntax`, `letrec-syntax`
 
 ### Planned extensions
 

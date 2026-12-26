@@ -9,17 +9,18 @@ from ..datatypes.text import String
 
 NAME = "Sulfa Scheme (Acidified)"
 DESCRIPTION = "An R5RS-based Scheme interpreter."
-NOT_IMPLEMENTED = "syntax-rules"
+NOT_IMPLEMENTED = ""
 
 
 def about_text() -> str:
-    return (
-        f"{NAME} {__version__}\n"
-        f"{DESCRIPTION}\n"
-        f"Running on Python {platform.python_version()} ({platform.system()})\n"
-        f"\n"
-        f"Not implemented: {NOT_IMPLEMENTED}\n"
-    )
+    lines = [
+        f"{NAME} {__version__}",
+        DESCRIPTION,
+        f"Running on Python {platform.python_version()} ({platform.system()})",
+    ]
+    if NOT_IMPLEMENTED:
+        lines.extend(["", f"Not implemented: {NOT_IMPLEMENTED}"])
+    return "\n".join(lines) + "\n"
 
 
 @builtin_proc("version", 0, 0)
