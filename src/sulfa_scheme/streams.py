@@ -14,6 +14,8 @@ def _stdin_char_ready():
         except (OSError, ValueError, TypeError):
             return True
     else:
+        if not sys.stdin.isatty():
+            return True
         try:
             import msvcrt
             return msvcrt.kbhit()
@@ -149,22 +151,31 @@ class FileOutputStream(OutputStream):
 class StdInputStream(InputStream):
     def __init__(self):
         self._peeked: str | None = None
+        self._eof = False
 
     def read_char(self) -> str | None:
         if self._peeked is not None:
             ch, self._peeked = self._peeked, None
             return ch
+        if self._eof:
+            return None
         ch = sys.stdin.read(1)
-        return ch if ch != "" else None
+        if ch == "":
+            self._eof = True
+            return None
+        return ch
 
     def peek_char(self) -> str | None:
-        if self._peeked is None:
+        if self._peeked is None and not self._eof:
             ch = sys.stdin.read(1)
-            self._peeked = ch if ch != "" else None
+            if ch == "":
+                self._eof = True
+            else:
+                self._peeked = ch
         return self._peeked
 
     def ready(self) -> bool:
-        if self._peeked is not None:
+        if self._peeked is not None or self._eof:
             return True
         return _stdin_char_ready()
 

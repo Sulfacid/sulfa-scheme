@@ -23,12 +23,15 @@ def about_text() -> str:
     return "\n".join(lines) + "\n"
 
 
-@builtin_proc("version", 0, 0)
+@builtin_proc("version", 0, 0, display_params=(), doc=
+    "Return the version of this interpreter as a string.")
 def _builtin_version(env) -> String:
     return String.literal(__version__)
 
 
-@builtin_proc("about", 0, 0)
+@builtin_proc("about", 0, 0, display_params=(), doc=
+    "Write information about this interpreter to the current output port.\n"
+    "Returns an unspecified value.")
 def _builtin_about(env) -> Unspecified:
     io_context.write_current_output(about_text())
     return Unspecified()

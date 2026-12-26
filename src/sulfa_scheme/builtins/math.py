@@ -56,38 +56,49 @@ def _integer_power_exact(base: Number, exp: int) -> Number:
     return result
 
 
-@builtin_proc("exp", 1, 1)
+@builtin_proc("exp", 1, 1, display_params=("z",), doc=
+    "Return the exponential of `z`.")
 def _builtin_exp(env, z) -> Number:
     return _complex_unary(cmath.exp, z)
 
-@builtin_proc("log", 1, 1)
+@builtin_proc("log", 1, 1, display_params=("z",), doc=
+    "Return the natural logarithm of `z`.\n"
+    "It is an error if `z` is zero.")
 def _builtin_log(env, z) -> Number:
     z = Number.ensure_number(z)
     if z.real == 0 and z.imag == 0:
         raise NumberError("logarithm of zero")
     return _complex_unary(cmath.log, z)
 
-@builtin_proc("sin", 1, 1)
+@builtin_proc("sin", 1, 1, display_params=("z",), doc=
+    "Return the sine of `z`, where `z` is in radians.")
 def _builtin_sin(env, z) -> Number:
     return _complex_unary(cmath.sin, z)
 
-@builtin_proc("cos", 1, 1)
+@builtin_proc("cos", 1, 1, display_params=("z",), doc=
+    "Return the cosine of `z`, where `z` is in radians.")
 def _builtin_cos(env, z) -> Number:
     return _complex_unary(cmath.cos, z)
 
-@builtin_proc("tan", 1, 1)
+@builtin_proc("tan", 1, 1, display_params=("z",), doc=
+    "Return the tangent of `z`, where `z` is in radians.")
 def _builtin_tan(env, z) -> Number:
     return _complex_unary(cmath.tan, z)
 
-@builtin_proc("asin", 1, 1)
+@builtin_proc("asin", 1, 1, display_params=("z",), doc=
+    "Return the arcsine of `z`.")
 def _builtin_asin(env, z) -> Number:
     return _complex_unary(cmath.asin, z)
 
-@builtin_proc("acos", 1, 1)
+@builtin_proc("acos", 1, 1, display_params=("z",), doc=
+    "Return the arccosine of `z`.")
 def _builtin_acos(env, z) -> Number:
     return _complex_unary(cmath.acos, z)
 
-@builtin_proc("atan", 1, 2)
+@builtin_proc("atan", 1, 2, display_params=("y", "[x]"), doc=
+    "With one argument, return the arctangent of `y`.\n"
+    "With two arguments, return the arctangent of `y` divided by `x`.\n"
+    "The result is in radians, in the range from -pi to pi.")
 def _builtin_atan(env, op1, op2=None) -> Number:
     if op2 is None:
         return _complex_unary(cmath.atan, op1)
@@ -98,7 +109,10 @@ def _builtin_atan(env, op1, op2=None) -> Number:
         res = math.pi
     return Number(res)
 
-@builtin_proc("sqrt", 1, 1)
+@builtin_proc("sqrt", 1, 1, display_params=("z",), doc=
+    "Return the principal square root of `z`.\n"
+    "The result is exact if `z` is exact and its square root is rational;\n"
+    "otherwise it is inexact.")
 def _builtin_sqrt(env, z) -> Number:
     z = Number.ensure_number(z)
     if not z.is_real():
@@ -115,7 +129,9 @@ def _builtin_sqrt(env, z) -> Number:
         return Number(math.sqrt(val_f))
     return _from_complex(cmath.sqrt(complex(val_f, 0.0)))
 
-@builtin_proc("expt", 2, 2)
+@builtin_proc("expt", 2, 2, display_params=("z1", "z2"), doc=
+    "Return `z1` raised to the power `z2`.\n"
+    "`0` raised to `0` is `1`, and `0` raised to any other value is `0`.")
 def _builtin_expt(env, z1, z2) -> Number:
     z1 = Number.ensure_number(z1)
     z2 = Number.ensure_number(z2)
@@ -150,13 +166,15 @@ def _builtin_expt(env, z1, z2) -> Number:
     except ValueError as exc:
         raise NumberError(str(exc))
 
-@builtin_proc("make-rectangular", 2, 2)
+@builtin_proc("make-rectangular", 2, 2, display_params=("x", "y"), doc=
+    "Return the complex number with real part `x` and imaginary part `y`.")
 def _builtin_make_rectangular(env, real, imag) -> Number:
     real = Number.ensure_real(real)
     imag = Number.ensure_real(imag)
     return Number(real.real, imag.real)
 
-@builtin_proc("make-polar", 2, 2)
+@builtin_proc("make-polar", 2, 2, display_params=("r", "theta"), doc=
+    "Return the complex number with magnitude `r` and angle `theta` (in radians).")
 def _builtin_make_polar(env, mag, angle) -> Number:
     mag = Number.ensure_real(mag)
     angle = Number.ensure_real(angle)
@@ -169,17 +187,20 @@ def _builtin_make_polar(env, mag, angle) -> Number:
     theta = _to_float(angle.real)
     return Number(r * math.cos(theta), r * math.sin(theta))
 
-@builtin_proc("real-part", 1, 1)
+@builtin_proc("real-part", 1, 1, display_params=("z",), doc=
+    "Return the real part of `z`.")
 def _builtin_real_part(env, z) -> Number:
     z = Number.ensure_number(z)
     return Number(z.real)
 
-@builtin_proc("imag-part", 1, 1)
+@builtin_proc("imag-part", 1, 1, display_params=("z",), doc=
+    "Return the imaginary part of `z`.")
 def _builtin_imag_part(env, z) -> Number:
     z = Number.ensure_number(z)
     return Number(z.imag)
 
-@builtin_proc("magnitude", 1, 1)
+@builtin_proc("magnitude", 1, 1, display_params=("z",), doc=
+    "Return the magnitude (absolute value) of `z`.")
 def _builtin_magnitude(env, z) -> Number:
     z = Number.ensure_number(z)
     if z.is_real():
@@ -191,7 +212,8 @@ def _builtin_magnitude(env, z) -> Number:
             return Number(root)
     return Number(math.hypot(_to_float(z.real), _to_float(z.imag)))
 
-@builtin_proc("angle", 1, 1)
+@builtin_proc("angle", 1, 1, display_params=("z",), doc=
+    "Return the angle of `z` in radians.")
 def _builtin_angle(env, z) -> Number:
     z = Number.ensure_number(z)
     if z.imag == 0 and z.real > 0:
